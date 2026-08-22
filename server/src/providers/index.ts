@@ -1,0 +1,40 @@
+import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import type { ModelProvider } from './ModelProvider.js';
+import { GeminiProvider } from './GeminiProvider.js';
+import { BedrockProvider } from './BedrockProvider.js';
+
+const MAX_OUTPUT_TOKENS = parseInt(process.env.MAX_OUTPUT_TOKENS ?? '1024', 10);
+
+// Cached across warm invocations of the same Lambda container — the secret is
+// fetched once per cold start, not once per request.
+let cached: ModelProvider | undefined;
+
+async function fetchGeminiApiKey(): Promise<string> {
+    const secretArn = process.env.GEMINI_SECRET_ARN;
+    if (!secretArn) throw new Error('GEMINI_SECRET_ARN is not set');
+    const sm = new SecretsManagerClient({});
+    const res = await sm.send(new GetSecretValueCommand({ SecretId: secretArn }));
+    const key = res.SecretString;
+    if (!key) throw new Error('Gemini API key secret is empty');
+    return key;
+}
+
+export async function getProvider(): Promise<ModelProvider> {
+    if (cached) return cached;
+
+    const which = process.env.MODEL_PROVIDER ?? 'gemini';
+    if (which === 'bedrock') {
+        cached = new BedrockProvider(
+            process.env.AWS_REGION ?? 'us-east-1',
+            process.env.BEDROCK_MODEL_ID ?? 'anthropic.claude-sonnet-4-6',
+            MAX_OUTPUT_TOKENS,
+        );
+    } else {
+        cached = new GeminiProvider(
+            await fetchGeminiApiKey(),
+            process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
+            MAX_OUTPUT_TOKENS,
+        );
+    }
+    return cached;
+}

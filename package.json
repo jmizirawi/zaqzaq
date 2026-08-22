@@ -20,6 +20,7 @@
   "dependencies": {
     "@fontsource/noto-sans-arabic": "^5.2.10",
     "@tauri-apps/api": "^2.10.1",
+    "@tauri-apps/plugin-deep-link": "^2.4.9",
     "@tauri-apps/plugin-fs": "^2.4.5",
     "@tauri-apps/plugin-opener": "^2.5.3",
     "@tauri-apps/plugin-sql": "^2.3.2",

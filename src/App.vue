@@ -8,7 +8,7 @@ import BottomNav from './components/BottomNav.vue';
 const store = useDictionaryStore();
 const router = useRouter();
 
-const TAB_ORDER: Record<string, number> = { '/': 0, '/library': 1 };
+const TAB_ORDER: Record<string, number> = { '/': 0, '/library': 1, '/chat': 2 };
 const transitionName = ref('slide-left');
 const mainContent = ref<HTMLElement | null>(null);
 

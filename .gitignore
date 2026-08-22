@@ -34,3 +34,13 @@ src-tauri/gen/android/.gradle/
 
 # iOS bundled database (large binary — track separately or regenerate at build time)
 src-tauri/gen/apple/assets/resources/*.db
+
+# Chat backend client config (contains deployed endpoint URLs)
+.env
+
+# Server (CDK)
+server/cdk.out
+server/.idp-secrets*
+
+# Sign in with Apple private key — downloadable exactly once, never commit
+*.p8

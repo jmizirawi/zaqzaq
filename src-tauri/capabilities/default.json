@@ -8,6 +8,7 @@
   "permissions": [
     "core:default",
     "opener:default",
+    "deep-link:default",
     "sql:default",
     "sql:allow-execute",
     "sql:allow-select",
@@ -88,6 +89,9 @@
     {
       "identifier": "fs:allow-read-file",
       "allow": [
+        {
+          "path": "$APPDATA/*"
+        },
         {
           "path": "$RESOURCE/*"
         },

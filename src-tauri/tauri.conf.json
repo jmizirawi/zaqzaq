@@ -9,6 +9,13 @@
     "devUrl": "http://127.0.0.1:1420",
     "frontendDist": "../dist"
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["zaqzaq"]
+      }
+    }
+  },
   "app": {
     "withGlobalTauri": true,
     "windows": [

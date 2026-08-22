@@ -9,11 +9,16 @@
       <BookMarked :size="22" />
       <span class="nav-label">Collections</span>
     </router-link>
+
+    <router-link to="/chat" class="nav-tab" active-class="active">
+      <MessageCircle :size="22" />
+      <span class="nav-label">Sido</span>
+    </router-link>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { Search, BookMarked } from 'lucide-vue-next';
+import { Search, BookMarked, MessageCircle } from 'lucide-vue-next';
 import { useRoute } from 'vue-router';
 import { useDictionaryStore } from '../stores/dictionaryStore';
 
