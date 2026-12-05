@@ -12,7 +12,7 @@
     <!-- Keep in sync with PRIVACY_POLICY.md at the repository root. -->
     <p class="eyebrow">Zaqzaq – Palestinian Arabic</p>
     <h1>Privacy policy</h1>
-    <p><em>Last updated: December 4, 2026</em></p>
+    <p><em>Last updated: December 5, 2026</em></p>
     <p class="lead">
       The dictionary works entirely on your device and collects nothing. The optional
       <strong>Chat</strong> feature needs an account, so it stores your email address and
@@ -43,8 +43,9 @@
       </p>
       <p>
         <strong>Your messages.</strong> Each message you send, along with the earlier
-        messages in that conversation, is sent through our server to Google's Gemini
-        service to generate a reply. <strong>We don't save your messages or the
+        messages in that conversation, is sent through our server to Anthropic's Claude
+        AI model, which runs on Amazon Bedrock, to generate a reply. Amazon and Anthropic
+        don't use your messages to train their models. <strong>We don't save your messages or the
         replies</strong>, on our server or in the app: the conversation disappears when
         you clear it or close the app.
       </p>
@@ -79,8 +80,7 @@
       <h2>Who we share it with</h2>
       <p>We share information only with the services that run Chat:</p>
       <ul>
-        <li><strong>Amazon Web Services (AWS)</strong> hosts our server, the account system (Amazon Cognito), and the usage records, in the United States.</li>
-        <li><strong>Google (Gemini API)</strong> receives your chat messages to generate replies, and handles them under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API Additional Terms of Service</a>.</li>
+        <li><strong>Amazon Web Services (AWS)</strong> hosts our server, the account system (Amazon Cognito), and the usage records, and runs the AI model that answers your chat messages (Amazon Bedrock), all in the United States.</li>
         <li><strong>Google or Apple</strong> sign you in, under their own privacy policies.</li>
       </ul>
       <p>We may also disclose information if the law requires it.</p>

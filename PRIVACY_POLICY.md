@@ -1,6 +1,6 @@
 # Privacy Policy for Zaqzaq: Palestinian Arabic Dictionary
 
-**Last updated:** December 4, 2026
+**Last updated:** December 5, 2026
 
 ## 1. Introduction
 This policy explains what information Zaqzaq ("we", "our", "us") collects, why, and what you can do about it.
@@ -21,7 +21,7 @@ We don't receive or store your password, name, or contacts.
 
 **Your usage.** To enforce the free daily message limit, we store your plan (free) and how many messages you've sent today. This counter resets every day.
 
-**Your messages.** Each message you send, along with the earlier messages in that conversation, is sent through our server to Google's Gemini service to generate a reply. **We don't save your messages or the replies**, on our server or in the app: the conversation disappears when you clear it or close the app.
+**Your messages.** Each message you send, along with the earlier messages in that conversation, is sent through our server to Anthropic's Claude AI model, which runs on Amazon Bedrock, to generate a reply. Amazon and Anthropic don't use your messages to train their models. **We don't save your messages or the replies**, on our server or in the app: the conversation disappears when you clear it or close the app.
 
 **Server logs.** Our server logs errors and account events (such as an account being deleted) so we can fix problems. These logs contain your random account ID, but not your email address or your messages. They are deleted automatically after 30 days.
 
@@ -38,8 +38,7 @@ We don't sell your data, show ads, use analytics or tracking, or use your inform
 
 ## 5. Who we share it with
 We share information only with the services that run Chat:
-- **Amazon Web Services (AWS)** hosts our server, the account system (Amazon Cognito), and the usage records, in the United States.
-- **Google (Gemini API)** receives your chat messages to generate replies, and handles them under the [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms).
+- **Amazon Web Services (AWS)** hosts our server, the account system (Amazon Cognito), and the usage records, and runs the AI model that answers your chat messages (Amazon Bedrock), all in the United States.
 - **Google or Apple** sign you in, under their own privacy policies.
 
 We may also disclose information if the law requires it.
