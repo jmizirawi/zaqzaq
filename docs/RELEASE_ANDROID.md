@@ -185,7 +185,9 @@ If this is your first submission, you'll also need:
 - [ ] **Privacy policy**: https://jmizirawi.github.io/zaqzaq/privacy/
 - [ ] **App category**: Education → Language / Dictionary.
 - [ ] **Target audience**: Declare age groups.
-- [ ] **Data safety form**: Declare what user data the app collects (Zaqzaq stores data locally only).
+- [ ] **Data safety form**: Chat collects email address and user ID (account management, app functionality; optional) and processes chat messages ephemerally on AWS. Data is encrypted in transit and users can request deletion. The dictionary itself collects nothing.
+- [ ] **Data deletion**: https://jmizirawi.github.io/zaqzaq/account-deletion/
+- [ ] **App access**: Chat requires Google sign-in (any Google account; 20 messages a day); accounts can be deleted from Chat → ⋮ → Account.
 
 ---
 
