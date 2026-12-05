@@ -1,8 +1,8 @@
 import AnthropicBedrock from '@anthropic-ai/bedrock-sdk';
 import type { ModelProvider, StreamChatInput } from './ModelProvider.js';
 
-/** The default model: Claude Haiku 5.5 through the US cross-region inference profile. */
-export const DEFAULT_BEDROCK_MODEL_ID = 'us.anthropic.claude-haiku-5-5';
+/** The default model: Claude Haiku 4.5 through the US cross-region inference profile. */
+export const DEFAULT_BEDROCK_MODEL_ID = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
 
 /**
  * Claude on Amazon Bedrock, via the official Anthropic Bedrock SDK.

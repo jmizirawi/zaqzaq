@@ -22,11 +22,11 @@ import { fileURLToPath } from 'node:url';
 const LOG_RETENTION = logs.RetentionDays.ONE_MONTH;
 
 /**
- * The chat model: a Bedrock inference profile ID. Defaults to Claude Haiku 5.5
+ * The chat model: a Bedrock inference profile ID. Defaults to Claude Haiku 4.5
  * routed within the US (keep in step with DEFAULT_BEDROCK_MODEL_ID in
  * src/providers/BedrockProvider.ts). Override with BEDROCK_MODEL_ID at deploy.
  */
-const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-haiku-5-5';
+const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
 
 const src = (rel: string) => fileURLToPath(new URL(`../src/${rel}`, import.meta.url));
 

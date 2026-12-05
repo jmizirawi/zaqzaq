@@ -16,7 +16,7 @@ piece exists.
  │               │───────────────▶│ Lambda: zaqzaq-chat          │───────▶│ Bedrock │
  │               │◀── NDJSON ─────│ (Function URL, RESPONSE_STREAM)◀──────│ Claude  │
  └───────────────┘                │  1. verify JWT (JWKS, local) │        └─────────┘
-                                  │  2. atomic quota (DynamoDB)  │     Haiku 5.5
+                                  │  2. atomic quota (DynamoDB)  │     Haiku 4.5
                                   │  3. provider.streamChat()    │     (Gemini: fallback
                                   └──────────────────────────────┘      via MODEL_PROVIDER)
                                   ┌──────────────┐  ┌──────────────────────┐
@@ -47,7 +47,7 @@ piece exists.
   our code runs; compare `src/handlers/me.ts` (no auth code) with
   `src/handlers/chat.ts` (manual verify — Function URLs have no managed
   authorizer).
-- **Amazon Bedrock** — runs the model (Claude Haiku 5.5). The Lambda calls it
+- **Amazon Bedrock** — runs the model (Claude Haiku 4.5). The Lambda calls it
   with its IAM role, so there's no model API key, and the role may invoke only
   that one model. Bedrock doesn't use prompts or replies to train models.
 - **Secrets Manager** — holds a Gemini key, used only if you redeploy with
@@ -113,7 +113,7 @@ the OAuth console work.
 
 One-time, in the AWS console (us-east-2):
 
-1. **Amazon Bedrock → Model catalog → Claude Haiku 5.5.** The first time you
+1. **Amazon Bedrock → Model catalog → Claude Haiku 4.5.** The first time you
    use an Anthropic model, Bedrock asks for a short use-case form; submit it.
 2. Accept the model's offer (terms and pricing) if Bedrock asks.
 
@@ -122,7 +122,7 @@ usually clears within 2 hours. Check access from your machine:
 
 ```sh
 aws bedrock-runtime converse --region us-east-2 \
-  --model-id us.anthropic.claude-haiku-5-5 \
+  --model-id us.anthropic.claude-haiku-4-5-20251001-v1:0 \
   --messages '[{"role":"user","content":[{"text":"Say ok"}]}]' \
   --inference-config maxTokens=5
 ```
@@ -130,6 +130,11 @@ aws bedrock-runtime converse --region us-east-2 \
 To use a different Bedrock model, enable it the same way and deploy with
 `BEDROCK_MODEL_ID=<inference profile ID>` (keep the `us.` prefix so requests
 stay in the US). The IAM policy follows the ID automatically.
+
+Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`, about a tenth of Haiku
+4.5's price) is listed in us-east-2 but this account gets "not available for
+this account" for the 5.5 models; access has to be requested from AWS. Once
+granted, deploy with `BEDROCK_MODEL_ID=us.anthropic.claude-haiku-5-5`.
 
 ### 1.2 Deploy
 
@@ -432,7 +437,7 @@ At validation scale (say, 50 users × 20 msgs/day):
 
 | Service | Cost driver | Expectation |
 |---|---|---|
-| Bedrock (Claude Haiku 5.5) | input + output tokens | ≈ $0.40 per 1,000 messages |
+| Bedrock (Claude Haiku 4.5) | input + output tokens | ≈ $3.85 per 1,000 messages |
 | Lambda | requests + GB-seconds | ~free (1M req/mo free tier) |
 | DynamoDB | on-demand reads/writes | pennies |
 | Cognito | MAUs | free ≤ 10k MAU (Lite tier) |
