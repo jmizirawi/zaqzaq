@@ -13,18 +13,18 @@ piece exists.
  │ ChatView.vue  │◀──────────────▶│ Cognito User Pool│ (Apple, Google)
  │ chatStore.ts  │                └──────────────────┘
  │ ChatService   │  JWT + stream  ┌──────────────────────────────┐        ┌─────────┐
- │               │───────────────▶│ Lambda: zaqzaq-chat          │───────▶│ Gemini  │
- │               │◀── NDJSON ─────│ (Function URL, RESPONSE_STREAM)◀──────│ Flash   │
+ │               │───────────────▶│ Lambda: zaqzaq-chat          │───────▶│ Bedrock │
+ │               │◀── NDJSON ─────│ (Function URL, RESPONSE_STREAM)◀──────│ Claude  │
  └───────────────┘                │  1. verify JWT (JWKS, local) │        └─────────┘
-                                  │  2. atomic quota (DynamoDB)  │     swappable via
-                                  │  3. provider.streamChat()    │     MODEL_PROVIDER →
-                                  └──────────────────────────────┘     Bedrock (Claude)
+                                  │  2. atomic quota (DynamoDB)  │     Haiku 5.5
+                                  │  3. provider.streamChat()    │     (Gemini: fallback
+                                  └──────────────────────────────┘      via MODEL_PROVIDER)
                                   ┌──────────────┐  ┌──────────────────────┐
                                   │ DynamoDB     │  │ API GW → zaqzaq-me   │
                                   │ zaqzaq-users │  │ GET /me (quota info) │
                                   │              │  │ DELETE /me (account) │
                                   └──────────────┘  └──────────────────────┘
-                                  Secrets Manager: zaqzaq/gemini-api-key
+                                  Secrets Manager: zaqzaq/gemini-api-key (fallback only)
 ```
 
 - **Why a backend at all?** The model API key must never ship inside the app
@@ -47,8 +47,11 @@ piece exists.
   our code runs; compare `src/handlers/me.ts` (no auth code) with
   `src/handlers/chat.ts` (manual verify — Function URLs have no managed
   authorizer).
-- **Secrets Manager** — holds the Gemini key. Once you switch to Bedrock, IAM
-  roles replace the key entirely and this can be deleted.
+- **Amazon Bedrock** — runs the model (Claude Haiku 5.5). The Lambda calls it
+  with its IAM role, so there's no model API key, and the role may invoke only
+  that one model. Bedrock doesn't use prompts or replies to train models.
+- **Secrets Manager** — holds a Gemini key, used only if you redeploy with
+  `MODEL_PROVIDER=gemini` as a fallback. Delete it once Bedrock has settled in.
 - **CDK** — all of the above is defined in `infra/ZaqzaqChatStack.ts` as
   TypeScript. `cdk deploy` creates it; `cdk destroy` removes every trace.
 
@@ -106,11 +109,27 @@ The stack deliberately deploys **without** Apple/Google first, so you can
 prove the whole pipeline with a plain email/password test user before doing
 the OAuth console work.
 
-### 1.1 Get a Gemini API key
+### 1.1 Enable the model on Bedrock
 
-<https://aistudio.google.com> → *Get API key*. The free tier is enough for
-validation (note: free-tier requests may be used by Google to improve their
-models — fine for an MVP, revisit before real traffic).
+One-time, in the AWS console (us-east-2):
+
+1. **Amazon Bedrock → Model catalog → Claude Haiku 5.5.** The first time you
+   use an Anthropic model, Bedrock asks for a short use-case form; submit it.
+2. Accept the model's offer (terms and pricing) if Bedrock asks.
+
+A brand-new account may first need AWS's verification for Bedrock, which
+usually clears within 2 hours. Check access from your machine:
+
+```sh
+aws bedrock-runtime converse --region us-east-2 \
+  --model-id us.anthropic.claude-haiku-5-5 \
+  --messages '[{"role":"user","content":[{"text":"Say ok"}]}]' \
+  --inference-config maxTokens=5
+```
+
+To use a different Bedrock model, enable it the same way and deploy with
+`BEDROCK_MODEL_ID=<inference profile ID>` (keep the `us.` prefix so requests
+stay in the US). The IAM policy follows the ID automatically.
 
 ### 1.2 Deploy
 
@@ -147,38 +166,6 @@ ZaqzaqChatStack.HostedUiDomain   = zaqzaq-chat-xxx.auth.us-east-1.amazoncognito.
 ZaqzaqChatStack.ChatFunctionUrl  = https://xxxx.lambda-url.us-east-1.on.aws/
 ZaqzaqChatStack.ApiUrl           = https://xxxx.execute-api.us-east-1.amazonaws.com
 ```
-
-### 1.3 Store the Gemini key
-
-The stack created an *empty* secret; fill it:
-
-```sh
-aws secretsmanager put-secret-value \
-  --secret-id zaqzaq/gemini-api-key \
-  --secret-string "YOUR_GEMINI_API_KEY"
-```
-
-> The chat Lambda caches the secret per container, so after changing the key
-> either wait for containers to recycle or redeploy.
-
-### 1.4 Verify the current Gemini model ID
-
-The default is `gemini-3.5-flash-lite` — the Flash-Lite tier, chosen because
-chat turns here are short (`MAX_OUTPUT_TOKENS` is 1024) and no tool calling is
-wired up, so the pricier Flash tier buys nothing this backend can reach.
-
-Model names drift. Check <https://ai.google.dev/gemini-api/docs/models> and, if
-that ID is no longer current, redeploy with:
-
-```sh
-GEMINI_MODEL=<current-model> npx cdk deploy
-```
-
-Bump to the full Flash tier (currently `gemini-3.6-flash`) the same way if
-answer quality on Arabic/dialect replies needs it. Avoid any `-preview` ID for
-a deployed backend — those move without notice.
-
----
 
 ## Part 2 — Test everything with curl (before touching the app)
 
@@ -394,26 +381,50 @@ Platform notes for the OAuth round-trip (`zaqzaq://auth` deep link):
 - **Plain `npm run dev` in a browser**: no Tauri APIs, so auth is disabled by
   design — the chat tab still renders for UI iteration.
 
-## Part 6 — Later: flip to Claude on Bedrock
+## Part 6 — Fallback: Gemini
 
-When dialect quality on the free tier isn't good enough (test with a fixed set
-of Palestinian-dialect prompts — that's the graduation signal):
-
-1. Console → **Amazon Bedrock → Model access** (in your region) → request
-   access to the Anthropic models you want (`anthropic.claude-sonnet-4-6`,
-   or `anthropic.claude-haiku-4-5` for cheaper).
-2. Redeploy with:
+The backend can still use Google's Gemini API instead of Bedrock:
 
 ```sh
-MODEL_PROVIDER=bedrock BEDROCK_MODEL_ID=anthropic.claude-sonnet-4-6 \
-npx cdk deploy
+MODEL_PROVIDER=gemini npx cdk deploy
 ```
 
-Nothing else changes — same Lambda, same auth, same quota. The Lambda's IAM
-role already carries `bedrock:InvokeModel*`, and the provider marks the system
-prompt as a prompt-cache breakpoint (Bedrock supports manual caching, so the
-prompt re-sent every turn bills at ~10% after the first request).
-Afterwards you can delete the Gemini secret.
+Only for emergencies or comparison: on Gemini's **free tier**, Google may use
+prompts to improve its products and have people review them, its terms don't
+allow serving users in the EEA, Switzerland or the UK, and the privacy policy
+(which names Bedrock) would no longer be accurate.
+
+### Store the Gemini key
+
+The stack created an *empty* secret; fill it:
+
+```sh
+aws secretsmanager put-secret-value \
+  --secret-id zaqzaq/gemini-api-key \
+  --secret-string "YOUR_GEMINI_API_KEY"
+```
+
+> The chat Lambda caches the secret per container, so after changing the key
+> either wait for containers to recycle or redeploy.
+
+### Gemini model ID
+
+The default is `gemini-3.5-flash-lite` — the Flash-Lite tier, chosen because
+chat turns here are short (`MAX_OUTPUT_TOKENS` is 1024) and no tool calling is
+wired up, so the pricier Flash tier buys nothing this backend can reach.
+
+Model names drift. Check <https://ai.google.dev/gemini-api/docs/models> and, if
+that ID is no longer current, redeploy with:
+
+```sh
+GEMINI_MODEL=<current-model> npx cdk deploy
+```
+
+Bump to the full Flash tier (currently `gemini-3.6-flash`) the same way if
+answer quality on Arabic/dialect replies needs it. Avoid any `-preview` ID for
+a deployed backend — those move without notice.
+
+---
 
 ## Costs
 
@@ -421,12 +432,12 @@ At validation scale (say, 50 users × 20 msgs/day):
 
 | Service | Cost driver | Expectation |
 |---|---|---|
-| Gemini free tier | — | $0 (rate-limited) |
+| Bedrock (Claude Haiku 5.5) | input + output tokens | ≈ $0.40 per 1,000 messages |
 | Lambda | requests + GB-seconds | ~free (1M req/mo free tier) |
 | DynamoDB | on-demand reads/writes | pennies |
 | Cognito | MAUs | free ≤ 10k MAU (Lite tier) |
 | API Gateway | requests | ~free at this volume |
-| Secrets Manager | $0.40/secret/mo | the one fixed cost |
+| Secrets Manager | $0.40/secret/mo | the Gemini fallback key; $0 once deleted |
 
 Set a **billing alarm**: Console → Billing → Budgets → create a $5/mo budget
 with an email alert. Do this today; it's the single best AWS habit.

@@ -21,6 +21,13 @@ import { fileURLToPath } from 'node:url';
  */
 const LOG_RETENTION = logs.RetentionDays.ONE_MONTH;
 
+/**
+ * The chat model: a Bedrock inference profile ID. Defaults to Claude Haiku 5.5
+ * routed within the US (keep in step with DEFAULT_BEDROCK_MODEL_ID in
+ * src/providers/BedrockProvider.ts). Override with BEDROCK_MODEL_ID at deploy.
+ */
+const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-haiku-5-5';
+
 const src = (rel: string) => fileURLToPath(new URL(`../src/${rel}`, import.meta.url));
 
 /**
@@ -153,6 +160,8 @@ export class ZaqzaqChatStack extends cdk.Stack {
         // ------------------------------------------------------------------
         // 3. Secrets — Gemini API key (unneeded once on Bedrock: IAM replaces it)
         // ------------------------------------------------------------------
+        // Kept as a fallback (MODEL_PROVIDER=gemini) while Bedrock settles in;
+        // the chat Lambda only reads it when that provider is selected.
         const geminiSecret = new secretsmanager.Secret(this, 'GeminiApiKey', {
             secretName: 'zaqzaq/gemini-api-key',
             description:
@@ -175,10 +184,9 @@ export class ZaqzaqChatStack extends cdk.Stack {
                 GEMINI_SECRET_ARN: geminiSecret.secretArn,
                 USER_POOL_ID: userPool.userPoolId,
                 USER_POOL_CLIENT_ID: appClient.userPoolClientId,
-                MODEL_PROVIDER: process.env.MODEL_PROVIDER ?? 'gemini',
+                MODEL_PROVIDER: process.env.MODEL_PROVIDER ?? 'bedrock',
                 GEMINI_MODEL: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
-                BEDROCK_MODEL_ID:
-                    process.env.BEDROCK_MODEL_ID ?? 'anthropic.claude-sonnet-4-6',
+                BEDROCK_MODEL_ID: BEDROCK_MODEL_ID,
                 FREE_DAILY_LIMIT: process.env.FREE_DAILY_LIMIT ?? '20',
                 MAX_OUTPUT_TOKENS: process.env.MAX_OUTPUT_TOKENS ?? '1024',
             },
@@ -187,12 +195,17 @@ export class ZaqzaqChatStack extends cdk.Stack {
         // Least-privilege IAM: exactly the table and the secret, nothing else.
         usersTable.grantReadWriteData(chatFn);
         geminiSecret.grantRead(chatFn);
-        // For the future Bedrock switch (harmless while unused). Scope down to
-        // specific model ARNs when you enable it for real.
+        // Bedrock: only the one model. A `us.` inference profile routes each
+        // request to the model in one of several US regions, so the role needs
+        // the profile itself plus the underlying model in every region.
+        const foundationModelId = BEDROCK_MODEL_ID.replace(/^(us|global)\./, '');
         chatFn.addToRolePolicy(
             new iam.PolicyStatement({
                 actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
-                resources: ['*'],
+                resources: [
+                    `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/${BEDROCK_MODEL_ID}`,
+                    `arn:aws:bedrock:*::foundation-model/${foundationModelId}`,
+                ],
             }),
         );
 

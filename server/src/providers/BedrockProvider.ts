@@ -1,28 +1,26 @@
-import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
+import AnthropicBedrock from '@anthropic-ai/bedrock-sdk';
 import type { ModelProvider, StreamChatInput } from './ModelProvider.js';
 
+/** The default model: Claude Haiku 5.5 through the US cross-region inference profile. */
+export const DEFAULT_BEDROCK_MODEL_ID = 'us.anthropic.claude-haiku-5-5';
+
 /**
- * Claude on Amazon Bedrock, via the official Anthropic Bedrock SDK
- * (Mantle client — the Messages-API Bedrock endpoint).
+ * Claude on Amazon Bedrock, via the official Anthropic Bedrock SDK.
  *
- * Not wired up by default; flip MODEL_PROVIDER=bedrock to use it. Auth is the
- * Lambda's IAM role (no API key), so once you're here the Gemini secret can be
- * deleted. Requires enabling model access in the Bedrock console first
- * (region-gated), and the Lambda role needs bedrock:InvokeModel* permissions —
- * see the CDK stack, where the policy statement is included.
- *
- * Bedrock model IDs are `anthropic.`-prefixed, e.g. anthropic.claude-sonnet-4-6
- * or anthropic.claude-haiku-4-5 (set via BEDROCK_MODEL_ID).
+ * Uses the standard bedrock-runtime endpoint (InvokeModelWithResponseStream),
+ * signed with the Lambda's IAM role: no API key. The model ID is an inference
+ * profile ID (`us.`-prefixed), which routes requests across US regions only,
+ * matching the privacy policy's "in the United States".
  */
 export class BedrockProvider implements ModelProvider {
-    private readonly client: AnthropicBedrockMantle;
+    private readonly client: AnthropicBedrock;
 
     constructor(
         awsRegion: string,
         private readonly model: string,
         private readonly maxOutputTokens: number,
     ) {
-        this.client = new AnthropicBedrockMantle({ awsRegion });
+        this.client = new AnthropicBedrock({ awsRegion });
     }
 
     async *streamChat({ system, messages }: StreamChatInput): AsyncIterable<string> {
@@ -30,11 +28,8 @@ export class BedrockProvider implements ModelProvider {
             model: this.model,
             max_tokens: this.maxOutputTokens,
             // The system prompt is resent on every turn, so mark it as a cache
-            // breakpoint: Bedrock supports manual prompt caching, which bills
-            // cached reads at ~10% of the normal input price.
-            system: [
-                { type: 'text', text: system, cache_control: { type: 'ephemeral' } },
-            ],
+            // breakpoint: cached reads bill at a fraction of the input price.
+            system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
             messages: messages.map(m => ({ role: m.role, content: m.content })),
         });
 

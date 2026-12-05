@@ -1,7 +1,7 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import type { ModelProvider } from './ModelProvider.js';
 import { GeminiProvider } from './GeminiProvider.js';
-import { BedrockProvider } from './BedrockProvider.js';
+import { BedrockProvider, DEFAULT_BEDROCK_MODEL_ID } from './BedrockProvider.js';
 
 const MAX_OUTPUT_TOKENS = parseInt(process.env.MAX_OUTPUT_TOKENS ?? '1024', 10);
 
@@ -22,11 +22,11 @@ async function fetchGeminiApiKey(): Promise<string> {
 export async function getProvider(): Promise<ModelProvider> {
     if (cached) return cached;
 
-    const which = process.env.MODEL_PROVIDER ?? 'gemini';
+    const which = process.env.MODEL_PROVIDER ?? 'bedrock';
     if (which === 'bedrock') {
         cached = new BedrockProvider(
-            process.env.AWS_REGION ?? 'us-east-1',
-            process.env.BEDROCK_MODEL_ID ?? 'anthropic.claude-sonnet-4-6',
+            process.env.AWS_REGION ?? 'us-east-2',
+            process.env.BEDROCK_MODEL_ID || DEFAULT_BEDROCK_MODEL_ID,
             MAX_OUTPUT_TOKENS,
         );
     } else {
