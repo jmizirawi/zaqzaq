@@ -20,6 +20,8 @@ const route = useRoute();
 const store = useDictionaryStore();
 
 const isDetailView = computed(() => {
+  // Account page under the chat tab
+  if (route.path === '/chat/account') return true;
   // Topic detail on home page
   if (route.path === '/' && store.activeTopic) return true;
   // Collection detail on library page
@@ -28,6 +30,7 @@ const isDetailView = computed(() => {
 });
 
 const detailTitle = computed(() => {
+  if (route.path === '/chat/account') return 'Account';
   if (route.path === '/' && store.activeTopic) {
     return store.activeTopic.title;
   }

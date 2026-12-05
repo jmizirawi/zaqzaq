@@ -19,6 +19,9 @@
         Ask for a translation, or anything about Colloquial Palestinian Arabic,
         and get a straight answer.
       </p>
+      <p v-if="store.accountDeleted" class="deleted-notice" role="status">
+        Your account has been deleted.
+      </p>
       <div class="sign-in-buttons" v-if="store.authState === 'signedOut'">
         <button class="sign-in-button" @click="store.signIn('Google')">
           Continue with Google
@@ -36,12 +39,38 @@
         <span v-if="store.quota" class="quota-chip">
           {{ store.quota.remaining }} free {{ store.quota.remaining === 1 ? 'message' : 'messages' }} left today
         </span>
-        <button v-if="store.messages.length" class="header-action" @click="store.clearConversation()">
+        <button
+          v-if="store.messages.length"
+          class="header-action"
+          aria-label="Clear conversation"
+          title="Clear conversation"
+          @click="store.clearConversation()"
+        >
           <Eraser :size="16" />
         </button>
-        <button class="header-action" @click="store.signOut()">
-          <LogOut :size="16" />
-        </button>
+        <!-- More menu: account and sign out. -->
+        <div ref="moreMenu" class="more-menu">
+          <button
+            class="header-action"
+            aria-label="More options"
+            title="More options"
+            aria-haspopup="menu"
+            :aria-expanded="menuOpen"
+            @click="menuOpen = !menuOpen"
+          >
+            <EllipsisVertical :size="18" />
+          </button>
+          <div v-if="menuOpen" class="menu-dropdown" role="menu">
+            <button class="menu-item" role="menuitem" @click="goToAccount">
+              <UserRound :size="16" aria-hidden="true" />
+              Account
+            </button>
+            <button class="menu-item" role="menuitem" @click="signOut">
+              <LogOut :size="16" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Translate toggle: the whole row is the hit target. -->
@@ -113,7 +142,15 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { Eraser, LogOut, MessageCircle, SendHorizontal } from 'lucide-vue-next';
+import {
+  EllipsisVertical,
+  Eraser,
+  LogOut,
+  MessageCircle,
+  SendHorizontal,
+  UserRound,
+} from 'lucide-vue-next';
+import { useRouter } from 'vue-router';
 import { useChatStore } from '../stores/chatStore';
 import { isChatConfigured } from '../config';
 import ChatBubble from '../components/ChatBubble.vue';
@@ -122,6 +159,32 @@ const store = useChatStore();
 const configured = isChatConfigured();
 
 const draft = ref('');
+const router = useRouter();
+
+// --- More menu ---
+const menuOpen = ref(false);
+const moreMenu = ref<HTMLElement | null>(null);
+
+function goToAccount() {
+  menuOpen.value = false;
+  router.push('/chat/account');
+}
+
+async function signOut() {
+  menuOpen.value = false;
+  await store.signOut();
+}
+
+// Any press outside the menu, or Escape, closes it.
+function handlePointerDown(event: PointerEvent) {
+  if (menuOpen.value && !moreMenu.value?.contains(event.target as Node)) {
+    menuOpen.value = false;
+  }
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') menuOpen.value = false;
+}
 const messageList = ref<HTMLElement | null>(null);
 
 /** Copy that frames the input for whichever way the Translate toggle is set. */
@@ -189,10 +252,14 @@ onMounted(() => {
     store.initialize().catch(err => console.error('Chat init failed:', err));
   }
   window.visualViewport?.addEventListener('resize', handleViewportResize);
+  document.addEventListener('pointerdown', handlePointerDown);
+  document.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
   window.visualViewport?.removeEventListener('resize', handleViewportResize);
+  document.removeEventListener('pointerdown', handlePointerDown);
+  document.removeEventListener('keydown', handleKeydown);
 });
 </script>
 
@@ -285,8 +352,56 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: $color-fg-primary;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+// --- Account deletion ---
+
+.deleted-notice {
+  color: $color-fg-primary;
+  font-weight: $font-weight-bold;
+}
+
+// --- More menu ---
+
+.more-menu {
+  position: relative;
+}
+
+.menu-dropdown {
+  position: absolute;
+  top: calc(100% + #{$spacing-xs});
+  right: 0;
+  z-index: 50;
+  min-width: 11rem;
+  padding: $spacing-xs 0;
+  border-radius: $radius-md;
+  background-color: $color-bg-input;
+  box-shadow: $shadow-md;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  width: 100%;
+  padding: $spacing-sm $spacing-md;
+  border: none;
+  background: none;
+  color: $color-fg-primary;
+  font-size: $font-size-base;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $color-bg-secondary;
   }
 }
 

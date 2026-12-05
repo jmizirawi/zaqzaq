@@ -5,6 +5,7 @@ import type {
     QuotaInfo,
     StreamHandlers,
 } from './ChatService';
+import type { AccountInfo } from '../utils/jwt';
 
 /**
  * Dev-only stand-in for {@link ChatService}, enabled with VITE_CHAT_MOCK=true.
@@ -97,6 +98,16 @@ export class MockChatService {
         this.signedIn = false;
         localStorage.removeItem(SIGNED_IN_KEY);
         this.notifyAuthChanged();
+    }
+
+    getAccountInfo(): AccountInfo | null {
+        return this.signedIn ? { email: 'mock.user@example.com', provider: 'Google' } : null;
+    }
+
+    async deleteAccount(): Promise<void> {
+        await sleep(600); // so the UI's pending state is visible
+        localStorage.removeItem(USED_KEY);
+        await this.signOut();
     }
 
     private used(): number {

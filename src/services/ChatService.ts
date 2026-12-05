@@ -1,4 +1,5 @@
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { accountInfoFromIdToken, type AccountInfo } from '../utils/jwt';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import {
     BaseDirectory,
@@ -283,6 +284,27 @@ export class ChatService {
     }
 
     // --- API calls ------------------------------------------------------------
+
+    /** Who is signed in, read from the stored ID token. Null when signed out. */
+    getAccountInfo(): AccountInfo | null {
+        return this.tokens ? accountInfoFromIdToken(this.tokens.idToken) : null;
+    }
+
+    /**
+     * Permanently deletes the account and its usage data on the server, then
+     * signs out locally. Throws (and stays signed in) if the server refuses,
+     * so the user can retry. The server treats an already-deleted account as
+     * success, so retrying after a partial failure is safe.
+     */
+    async deleteAccount(): Promise<void> {
+        const token = await this.getValidIdToken();
+        const res = await fetch(`${chatConfig.apiBaseUrl}/me`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error(`DELETE /me failed: ${res.status}`);
+        await this.signOut();
+    }
 
     async fetchQuota(): Promise<QuotaInfo> {
         const token = await this.getValidIdToken();

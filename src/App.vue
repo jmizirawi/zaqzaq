@@ -8,7 +8,8 @@ import BottomNav from './components/BottomNav.vue';
 const store = useDictionaryStore();
 const router = useRouter();
 
-const TAB_ORDER: Record<string, number> = { '/': 0, '/library': 1, '/chat': 2 };
+// The account page sits past the chat tab, so it slides in from the right.
+const TAB_ORDER: Record<string, number> = { '/': 0, '/library': 1, '/chat': 2, '/chat/account': 3 };
 const transitionName = ref('slide-left');
 const mainContent = ref<HTMLElement | null>(null);
 

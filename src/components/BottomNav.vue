@@ -10,7 +10,8 @@
       <span class="nav-label">Collections</span>
     </router-link>
 
-    <router-link to="/chat" class="nav-tab" active-class="active">
+    <!-- Also lit on /chat/account, which belongs to this tab. -->
+    <router-link to="/chat" class="nav-tab" :class="{ active: route.path.startsWith('/chat') }">
       <MessageCircle :size="22" />
       <span class="nav-label">Chat</span>
     </router-link>

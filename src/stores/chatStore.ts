@@ -6,6 +6,7 @@ import {
     type IdentityProvider,
     type QuotaInfo,
 } from '../services/ChatService';
+import type { AccountInfo } from '../utils/jwt';
 
 const TRANSLATE_KEY = 'chat_translate_on';
 
@@ -36,23 +37,50 @@ export const useChatStore = defineStore('chat', () => {
     const quotaExceededUntil = ref<number | null>(null);
     const authState = ref<'unknown' | 'signedOut' | 'signedIn'>('unknown');
     const errorMessage = ref<string | null>(null);
+    const isDeletingAccount = ref(false);
+    /** Signed-in user's details, for the account page. */
+    const account = ref<AccountInfo | null>(null);
+    /** Set by a successful deletion, for the notice on the sign-in screen. */
+    const accountDeleted = ref(false);
 
     let nextId = 1;
 
     // Actions
-    async function initialize() {
-        chatService.onAuthChanged(signedIn => {
-            authState.value = signedIn ? 'signedIn' : 'signedOut';
-            if (signedIn) {
-                loadQuota();
-            } else {
-                quota.value = null;
-            }
+    // Shared by every caller: the chat and account views both initialize on
+    // mount, and the auth listener must only be registered once.
+    let initializing: Promise<void> | null = null;
+    let listening = false;
+
+    function initialize(): Promise<void> {
+        // A failed attempt is forgotten, so the next mount can retry.
+        initializing ??= doInitialize().catch(error => {
+            initializing = null;
+            throw error;
         });
+        return initializing;
+    }
+
+    async function doInitialize() {
+        if (!listening) {
+            listening = true;
+            chatService.onAuthChanged(handleAuthChanged);
+        }
         await chatService.initialize();
         authState.value = chatService.isSignedIn() ? 'signedIn' : 'signedOut';
+        account.value = chatService.getAccountInfo();
         if (chatService.isSignedIn()) {
             await loadQuota();
+        }
+    }
+
+    function handleAuthChanged(signedIn: boolean) {
+        authState.value = signedIn ? 'signedIn' : 'signedOut';
+        account.value = chatService.getAccountInfo();
+        if (signedIn) {
+            accountDeleted.value = false;
+            loadQuota();
+        } else {
+            quota.value = null;
         }
     }
 
@@ -147,6 +175,30 @@ export const useChatStore = defineStore('chat', () => {
         }
     }
 
+    /**
+     * Deletes the account server-side, then clears everything local. Returns
+     * whether it worked; on failure the user stays signed in and can retry.
+     */
+    async function deleteAccount(): Promise<boolean> {
+        if (isDeletingAccount.value) return false;
+        isDeletingAccount.value = true;
+        errorMessage.value = null;
+        try {
+            await chatService.deleteAccount();
+            messages.value = [];
+            quota.value = null;
+            quotaExceededUntil.value = null;
+            accountDeleted.value = true;
+            return true;
+        } catch (error) {
+            console.error('Account deletion failed:', error);
+            errorMessage.value = "Couldn't delete your account. Check your connection and try again.";
+            return false;
+        } finally {
+            isDeletingAccount.value = false;
+        }
+    }
+
     async function signOut() {
         await chatService.signOut();
         messages.value = [];
@@ -167,6 +219,9 @@ export const useChatStore = defineStore('chat', () => {
         quotaExceededUntil,
         authState,
         errorMessage,
+        isDeletingAccount,
+        account,
+        accountDeleted,
 
         // Actions
         initialize,
@@ -175,6 +230,7 @@ export const useChatStore = defineStore('chat', () => {
         sendMessage,
         signIn,
         signOut,
+        deleteAccount,
         clearConversation,
     };
 });

@@ -12,10 +12,13 @@ vi.mock('../src/services/ChatService', () => ({
         streamChat: vi.fn(),
         signIn: vi.fn(),
         signOut: vi.fn(),
+        deleteAccount: vi.fn(),
+        getAccountInfo: vi.fn(() => ({ email: 'someone@example.com', provider: 'Google' })),
     },
 }));
 
 const streamChat = vi.mocked(chatService.streamChat);
+const deleteAccount = vi.mocked(chatService.deleteAccount);
 
 /** Each call streams `reply` back and finishes the turn. */
 function replyWith(reply: string) {
@@ -119,5 +122,83 @@ describe('chatStore translate toggle', () => {
 
         setActivePinia(createPinia());
         expect(useChatStore().translateOn).toBe(true);
+    });
+});
+
+describe('chatStore account deletion', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+        replyWith('ok');
+    });
+
+    it('clears the conversation and quota once the server has deleted the account', async () => {
+        const store = await signedInStore();
+        await store.sendMessage('hi');
+        deleteAccount.mockResolvedValueOnce(undefined);
+
+        expect(await store.deleteAccount()).toBe(true);
+
+        expect(deleteAccount).toHaveBeenCalledOnce();
+        expect(store.messages).toEqual([]);
+        expect(store.quota).toBeNull();
+        expect(store.isDeletingAccount).toBe(false);
+        expect(store.accountDeleted).toBe(true);
+    });
+
+    it('keeps everything and reports an error when deletion fails, so the user can retry', async () => {
+        const store = await signedInStore();
+        await store.sendMessage('hi');
+        deleteAccount.mockRejectedValueOnce(new Error('DELETE /me failed: 500'));
+
+        expect(await store.deleteAccount()).toBe(false);
+
+        expect(store.messages).toHaveLength(2);
+        expect(store.errorMessage).toMatch(/couldn't delete your account/i);
+        expect(store.isDeletingAccount).toBe(false);
+        expect(store.accountDeleted).toBe(false);
+    });
+});
+
+describe('chatStore initialization and account details', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        setActivePinia(createPinia());
+        vi.clearAllMocks();
+    });
+
+    it('initializes once, however many views ask', async () => {
+        const store = useChatStore();
+        await Promise.all([store.initialize(), store.initialize()]);
+        await store.initialize();
+
+        expect(chatService.onAuthChanged).toHaveBeenCalledOnce();
+        expect(chatService.initialize).toHaveBeenCalledOnce();
+    });
+
+    it('exposes the signed-in account and clears it on sign-out', async () => {
+        const store = useChatStore();
+        await store.initialize();
+        expect(store.account).toEqual({ email: 'someone@example.com', provider: 'Google' });
+
+        const onAuthChanged = vi.mocked(chatService.onAuthChanged).mock.calls[0][0];
+        vi.mocked(chatService.getAccountInfo).mockReturnValueOnce(null);
+        onAuthChanged(false);
+
+        expect(store.authState).toBe('signedOut');
+        expect(store.account).toBeNull();
+    });
+
+    it('drops the "account deleted" notice when someone signs in again', async () => {
+        const store = useChatStore();
+        await store.initialize();
+        vi.mocked(chatService.deleteAccount).mockResolvedValueOnce(undefined);
+        await store.deleteAccount();
+        expect(store.accountDeleted).toBe(true);
+
+        vi.mocked(chatService.onAuthChanged).mock.calls[0][0](true);
+
+        expect(store.accountDeleted).toBe(false);
     });
 });
