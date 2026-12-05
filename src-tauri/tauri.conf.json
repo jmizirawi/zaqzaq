@@ -47,6 +47,9 @@
     ],
     "resources": [
       "resources/arabic-dictionary.db"
-    ]
+    ],
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
   }
 }

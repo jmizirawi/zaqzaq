@@ -56,7 +56,7 @@ Unlike Android, the iOS simulator runs as a process on your Mac and shares the h
 npm run dev:ios-sim
 ```
 
-This kills any stale Vite processes on ports 1420/1421 and launches on the iPhone 15 Pro simulator. On first run, Rust compiles the `aarch64-apple-ios-sim` target — this takes several minutes but is cached on subsequent runs.
+This kills any stale Vite processes on ports 1420/1421 and launches on the iPhone 17 Pro simulator (opening DeviceHub, which replaced Simulator.app in Xcode 27). On first run, Rust compiles the `aarch64-apple-ios-sim` target — this takes several minutes but is cached on subsequent runs.
 
 > To list available simulators:
 > ```bash

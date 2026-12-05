@@ -2,7 +2,7 @@ name: zaqzaq
 options:
   bundleIdPrefix: com.zaqzaq-palestinian-dictionary.app
   deploymentTarget:
-    iOS: 14.0
+    iOS: 15.0
 fileGroups: [../../src]
 configs:
   debug: debug

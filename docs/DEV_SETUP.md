@@ -10,7 +10,7 @@ How to run the app locally on desktop, Android emulator, or iOS simulator.
 |--------|---------|-------|
 | Desktop (macOS/Windows/Linux) | `npm run dev:desktop` | Opens a native window with HMR |
 | Android emulator | `npm run dev:android` | Patches gradle, forwards ports, launches app |
-| iOS simulator | `npm run dev:ios-sim` | Clears stale ports, targets iPhone 15 Pro simulator |
+| iOS simulator | `npm run dev:ios-sim` | Clears stale ports, targets iPhone 17 Pro simulator |
 | Frontend only (browser) | `npm run dev` | Vite dev server at `http://localhost:1420` — no Tauri APIs |
 
 > All `dev:*` commands start Vite automatically — you do not need to run `npm run dev` separately.
@@ -164,7 +164,7 @@ npm run dev:ios-sim
 
 This is the recommended way to launch on the simulator. The script automatically:
 - Kills any stale Vite processes holding ports 1420/1421 (a common cause of build failures).
-- Targets the **iPhone 15 Pro** simulator by name, bypassing any connected physical device.
+- Targets the **iPhone 17 Pro** simulator by name, bypassing any connected physical device. The name must be unique across runtimes — if Tauri asks you to pick a device, delete the duplicates (`xcrun simctl list devices`).
 
 The iOS simulator shares your Mac's network stack — no port forwarding needed.
 
@@ -231,7 +231,7 @@ The CLI sets `TAURI_DEV_HOST` to your Mac's LAN IP and the device connects over 
 | `npm run dev:desktop` | Full Tauri desktop app with HMR |
 | `npm run dev:android` | Android emulator with port forwarding and gradle patches |
 | `npm run dev:ios` | iOS — auto-detects device or simulator |
-| `npm run dev:ios-sim` | iOS simulator (kills stale ports, targets iPhone 15 Pro) |
+| `npm run dev:ios-sim` | iOS simulator (kills stale ports, targets iPhone 17 Pro) |
 | `npm run build` | TypeScript check + Vite production build |
 | `npm run android:build` | Android release AAB (with patches) |
 | `npm run test` | Run Vitest in watch mode |
