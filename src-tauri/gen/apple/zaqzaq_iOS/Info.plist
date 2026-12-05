@@ -19,12 +19,12 @@
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
-			<key>CFBundleURLName</key>
-			<string>com.zaqzaq-palestinian-dictionary.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>zaqzaq</string>
 			</array>
+			<key>CFBundleURLName</key>
+			<string>zaqzaq</string>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>

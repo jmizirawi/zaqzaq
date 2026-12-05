@@ -13,7 +13,12 @@
     "deep-link": {
       "desktop": {
         "schemes": ["zaqzaq"]
-      }
+      },
+      "mobile": [
+        {
+          "scheme": ["zaqzaq"]
+        }
+      ]
     }
   },
   "app": {

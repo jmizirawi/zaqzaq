@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterView, useRouter } from 'vue-router';
 import { useDictionaryStore } from './stores/dictionaryStore';
 import TopBar from './components/TopBar.vue';
@@ -11,6 +11,18 @@ const router = useRouter();
 const TAB_ORDER: Record<string, number> = { '/': 0, '/library': 1, '/chat': 2 };
 const transitionName = ref('slide-left');
 const mainContent = ref<HTMLElement | null>(null);
+
+// Software keyboard height, from whichever platform can report it: the visual
+// viewport (iOS) or the native IME inset (Android, where the WebView is resized
+// natively so the visual viewport shows no overlap of its own).
+// The threshold ignores small shrinks — browser chrome, the iOS accessory bar.
+const KEYBOARD_MIN_HEIGHT = 120;
+const viewportKeyboardHeight = ref(0);
+const nativeKeyboardHeight = ref(0);
+const keyboardHeight = computed(() =>
+  Math.max(viewportKeyboardHeight.value, nativeKeyboardHeight.value),
+);
+const keyboardOpen = computed(() => keyboardHeight.value > KEYBOARD_MIN_HEIGHT);
 
 router.beforeEach((to, from) => {
   const toIdx = TAB_ORDER[to.path] ?? 0;
@@ -87,7 +99,7 @@ function setupIOSSafeArea() {
 /**
  * Track the visual viewport size so dialogs stay visible when the
  * software keyboard is open. Sets --visual-viewport-height and
- * --visual-viewport-offset-top as CSS custom properties.
+ * --visual-viewport-offset-top.
  */
 function setupVisualViewport() {
   const vv = window.visualViewport;
@@ -98,6 +110,12 @@ function setupVisualViewport() {
   const update = () => {
     root.style.setProperty('--visual-viewport-height', `${vv.height}px`);
     root.style.setProperty('--visual-viewport-offset-top', `${vv.offsetTop}px`);
+    // How much of the layout viewport the keyboard covers. Reported on iOS; 0 on
+    // Android, where the WebView never learns about the keyboard on its own.
+    viewportKeyboardHeight.value = Math.max(
+      0,
+      root.clientHeight - vv.height - vv.offsetTop,
+    );
   };
 
   update();
@@ -105,9 +123,22 @@ function setupVisualViewport() {
   vv.addEventListener('scroll', update);
 }
 
+/** Android reports the keyboard's overlap with the window from MainActivity. */
+function setupAndroidKeyboard() {
+  window.addEventListener('android-keyboard', event => {
+    nativeKeyboardHeight.value = (event as CustomEvent<number>).detail;
+  });
+}
+
+// One inset, whichever platform measured it, for the layout to lift itself by.
+watch(keyboardHeight, height => {
+  document.documentElement.style.setProperty('--keyboard-inset-bottom', `${height}px`);
+});
+
 onMounted(async () => {
   setupIOSSafeArea();
   setupVisualViewport();
+  setupAndroidKeyboard();
 
   try {
     console.log('App mounted, initializing services...');
@@ -129,7 +160,7 @@ onMounted(async () => {
         </Transition>
       </RouterView>
     </main>
-    <BottomNav />
+    <BottomNav v-show="!keyboardOpen" />
   </div>
 </template>
 
@@ -143,6 +174,9 @@ onMounted(async () => {
   flex-direction: column;
   overflow: hidden;
   overscroll-behavior: none;
+  // Keep the UI (chat input, dialogs, focused fields) above the software keyboard
+  // on platforms where the keyboard overlays the window instead of resizing it.
+  padding-bottom: var(--keyboard-inset-bottom, 0px);
 }
 
 .main-content {
