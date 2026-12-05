@@ -222,7 +222,7 @@ If this is your first submission, you'll also need:
 - [ ] **Reserve the app name** in Partner Center before building (the reserved name must match exactly).
 - [ ] **Store listing**: Title, description, screenshots (desktop at 1366×768+), and optionally a promotional image (2160×1080).
 - [ ] **Age rating**: Complete the IARC questionnaire in the **Age ratings** section.
-- [ ] **Privacy policy URL**: Required. Zaqzaq stores all data locally — note this in your policy.
+- [ ] **Privacy policy URL**: Required: https://jmizirawi.github.io/zaqzaq/privacy/
 - [ ] **App properties**: Set category (**Education**) and subcategory (**Reference**).
 - [ ] **Pricing**: Set to **Free**.
 - [ ] **Publisher profile**: Ensure your Partner Center account has a complete publisher profile (display name, contact info, payout details if monetizing).

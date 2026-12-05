@@ -182,7 +182,7 @@ If this is your first submission, you'll also need:
 
 - [ ] **Store listing**: App title, short/full description, screenshots (phone + tablet).
 - [ ] **Content rating**: Complete the IARC questionnaire.
-- [ ] **Privacy policy**: URL to your privacy policy page.
+- [ ] **Privacy policy**: https://jmizirawi.github.io/zaqzaq/privacy/
 - [ ] **App category**: Education → Language / Dictionary.
 - [ ] **Target audience**: Declare age groups.
 - [ ] **Data safety form**: Declare what user data the app collects (Zaqzaq stores data locally only).
