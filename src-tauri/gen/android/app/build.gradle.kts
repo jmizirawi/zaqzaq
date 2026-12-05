@@ -21,8 +21,11 @@ android {
         applicationId = "com.zaqzaq_palestinian_dictionary.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2000006
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "2.0.6")
+        // Both come from tauri.properties, which the Tauri CLI regenerates from
+        // "version" in tauri.conf.json on every build (2.1.0 -> 2001000). Bump
+        // the version there only; never hard-code these.
+        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     val keystorePropertiesFile = rootProject.file("key.properties")
     val keystoreProperties = Properties()
