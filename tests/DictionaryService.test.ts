@@ -60,12 +60,8 @@ describe('DictionaryService', () => {
         expect(results[0].dialect).toBe('Egyptian');
     });
 
-    it('should return all supported dialects', async () => {
-        const dialects = await service.getDialects();
-        expect(dialects).toContain('Egyptian');
-        expect(dialects).toContain('Levantine');
-        expect(dialects).toContain('Gulf');
-        expect(dialects).toContain('Maghrebi');
-        expect(dialects.length).toBe(7);
+    it('should support only Palestinian Arabic', () => {
+        // The dictionary is built on Maknuune, a Palestinian Arabic lexicon.
+        expect(service.getDialects()).toEqual(['Palestinian']);
     });
 });
