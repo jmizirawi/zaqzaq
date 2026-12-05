@@ -5,7 +5,7 @@
         <div class="dialog-content" @click.stop>
           <div class="dialog-header">
             <h3 class="dialog-title">{{ title }}</h3>
-            <button @click="$emit('close')" class="close-btn">
+            <button @click="close" class="close-btn" :disabled="busy">
               <X :size="20" />
             </button>
           </div>
@@ -14,11 +14,11 @@
           </div>
 
           <div class="dialog-footer">
-            <button @click="close" class="btn-cancel">
+            <button @click="close" class="btn-cancel" :disabled="busy">
               Cancel
             </button>
-            <button @click="confirm" class="btn-confirm">
-              Delete
+            <button @click="confirm" class="btn-confirm" :disabled="busy">
+              {{ busy ? busyLabel ?? confirmLabel ?? 'Delete' : confirmLabel ?? 'Delete' }}
             </button>
           </div>
         </div>
@@ -29,11 +29,18 @@
 
 <script setup lang="ts">
 import { watch, onUnmounted } from 'vue';
+import { X } from 'lucide-vue-next';
 
 const props = defineProps<{
   isOpen: boolean;
   title: string;
   message: string;
+  /** Confirm button text. Defaults to "Delete". */
+  confirmLabel?: string;
+  /** While true, both buttons are disabled and the dialog can't be dismissed. */
+  busy?: boolean;
+  /** Confirm button text while busy, e.g. "Deleting…". */
+  busyLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -54,6 +61,7 @@ onUnmounted(() => {
 });
 
 function close() {
+  if (props.busy) return;
   emit('close');
 }
 
