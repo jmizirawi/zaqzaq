@@ -220,6 +220,17 @@ The CLI sets `TAURI_DEV_HOST` to your Mac's LAN IP and the device connects over 
 | Port 1420 already in use | Kill the stale Vite process: `lsof -ti:1420 \| xargs kill` |
 | Rust compile errors after updating deps | Run `cargo clean --manifest-path src-tauri/Cargo.toml` and rebuild |
 | DB schema changes | Replace `src-tauri/resources/arabic-dictionary.db` with the updated file |
+| "Found version mismatched Tauri packages" | See **Tauri version alignment** below |
+
+### Tauri version alignment
+
+Tauri requires each Rust crate and its npm package to share a major.minor version (e.g. `tauri` 2.10.x ↔ `@tauri-apps/api` 2.10.x, `tauri-plugin-deep-link` 2.4.x ↔ `@tauri-apps/plugin-deep-link` 2.4.x). Check with `npx tauri info`.
+
+The npm side is pinned in `package.json` to match `src-tauri/Cargo.lock`:
+- `@tauri-apps/api` and `@tauri-apps/cli` use `~` (patch updates only), so npm can't drift to a newer minor than the Rust crate.
+- `@tauri-apps/plugin-deep-link` is pinned **exactly** to `2.4.8`: 2.4.9 and later require `@tauri-apps/api` ≥ 2.11.
+
+When upgrading Tauri, move the Rust crates (`cargo update` in `src-tauri/`) and these npm pins together, then re-run `npx tauri info`.
 
 ---
 

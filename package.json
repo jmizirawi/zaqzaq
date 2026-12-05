@@ -1,7 +1,7 @@
 {
   "name": "zaqzaq",
   "private": true,
-  "version": "2.0.1",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,8 +19,8 @@
   },
   "dependencies": {
     "@fontsource/noto-sans-arabic": "^5.2.10",
-    "@tauri-apps/api": "^2.10.1",
-    "@tauri-apps/plugin-deep-link": "^2.4.9",
+    "@tauri-apps/api": "~2.10.1",
+    "@tauri-apps/plugin-deep-link": "2.4.8",
     "@tauri-apps/plugin-fs": "^2.4.5",
     "@tauri-apps/plugin-opener": "^2.5.3",
     "@tauri-apps/plugin-sql": "^2.3.2",
@@ -32,7 +32,7 @@
   "devDependencies": {
     "@modyfi/vite-plugin-yaml": "^1.1.1",
     "@tailwindcss/postcss": "^4.1.17",
-    "@tauri-apps/cli": "^2.10.1",
+    "@tauri-apps/cli": "~2.10.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "@vitest/ui": "^3.2.4",
     "happy-dom": "^17.6.1",
