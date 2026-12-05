@@ -21,7 +21,7 @@ We don't receive or store your password, name, or contacts.
 
 **Your usage.** To enforce the free daily message limit, we store your plan (free) and how many messages you've sent today. This counter resets every day.
 
-**Your messages.** Each message you send, along with the earlier messages in that conversation, is sent through our server to Anthropic's Claude AI model, which runs on Amazon Bedrock, to generate a reply. Amazon and Anthropic don't use your messages to train their models. **We don't save your messages or the replies**, on our server or in the app: the conversation disappears when you clear it or close the app.
+**Your messages.** Each message you send, along with the earlier messages in that conversation, is sent through our server to Amazon Bedrock, Amazon's AI service, to generate a reply. Amazon doesn't use your messages to train its AI models. **We don't save your messages or the replies**, on our server or in the app: the conversation disappears when you clear it or close the app.
 
 **Server logs.** Our server logs errors and account events (such as an account being deleted) so we can fix problems. These logs contain your random account ID, but not your email address or your messages. They are deleted automatically after 30 days.
 
