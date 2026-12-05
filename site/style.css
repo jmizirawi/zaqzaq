@@ -1,0 +1,92 @@
+/* Zaqzaq's app palette (src/styles/_variables.scss), light and dark. */
+:root {
+  --bg: #F5EFE1;
+  --bg-card: #EBE4D5;
+  --fg: #2C1A16;
+  --fg-muted: #6D6559;
+  --accent: #BE4D56;
+  --border: rgba(38, 35, 33, 0.2);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #262321;
+    --bg-card: #38322D;
+    --fg: #F5EFE1;
+    --fg-muted: #C2B9A9;
+    --accent: #FF7580;
+    --border: rgba(250, 250, 245, 0.2);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 2rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+h1 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.lead {
+  color: var(--fg-muted);
+  font-size: 1.1rem;
+}
+
+section {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+section p,
+section ul,
+section ol {
+  margin: 0.5rem 0;
+}
+
+li + li {
+  margin-top: 0.35rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
