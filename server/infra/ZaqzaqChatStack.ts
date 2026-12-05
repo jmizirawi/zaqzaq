@@ -4,12 +4,22 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as logs from 'aws-cdk-lib/aws-logs';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * How long Lambda logs are kept. They never contain emails or chat text, only
+ * random account IDs and errors, but the account-deletion page promises they
+ * expire, so this is a commitment: keep site/account-deletion in sync.
+ * `logRetention` (rather than an explicit LogGroup) because the log groups
+ * already exist from earlier deploys; it sets retention on them in place.
+ */
+const LOG_RETENTION = logs.RetentionDays.ONE_MONTH;
 
 const src = (rel: string) => fileURLToPath(new URL(`../src/${rel}`, import.meta.url));
 
@@ -155,6 +165,7 @@ export class ZaqzaqChatStack extends cdk.Stack {
         // ------------------------------------------------------------------
         const chatFn = new NodejsFunction(this, 'ChatFn', {
             functionName: 'zaqzaq-chat',
+            logRetention: LOG_RETENTION,
             entry: src('handlers/chat.ts'),
             runtime: lambda.Runtime.NODEJS_22_X,
             memorySize: 512,
@@ -202,6 +213,7 @@ export class ZaqzaqChatStack extends cdk.Stack {
         // ------------------------------------------------------------------
         const meFn = new NodejsFunction(this, 'MeFn', {
             functionName: 'zaqzaq-me',
+            logRetention: LOG_RETENTION,
             entry: src('handlers/me.ts'),
             runtime: lambda.Runtime.NODEJS_22_X,
             memorySize: 256,
@@ -217,6 +229,7 @@ export class ZaqzaqChatStack extends cdk.Stack {
         // so the read-only quota endpoint never holds delete permissions.
         const deleteMeFn = new NodejsFunction(this, 'DeleteMeFn', {
             functionName: 'zaqzaq-delete-me',
+            logRetention: LOG_RETENTION,
             entry: src('handlers/deleteMe.ts'),
             runtime: lambda.Runtime.NODEJS_22_X,
             memorySize: 256,
