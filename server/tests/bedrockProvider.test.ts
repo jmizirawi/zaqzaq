@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const stream = vi.fn();
-vi.mock('@anthropic-ai/bedrock-sdk', () => ({
-    default: vi.fn().mockImplementation(() => ({ messages: { stream } })),
+const send = vi.fn();
+vi.mock('@aws-sdk/client-bedrock-runtime', () => ({
+    BedrockRuntimeClient: vi.fn().mockImplementation(() => ({ send })),
+    ConverseStreamCommand: vi.fn().mockImplementation(input => ({ input })),
 }));
 
 const { BedrockProvider } = await import('../src/providers/BedrockProvider.js');
@@ -11,45 +12,62 @@ async function* events(...items: unknown[]) {
     yield* items;
 }
 
+async function collect(stream: AsyncIterable<string>): Promise<string[]> {
+    const chunks: string[] = [];
+    for await (const text of stream) chunks.push(text);
+    return chunks;
+}
+
 describe('BedrockProvider', () => {
-    beforeEach(() => stream.mockReset());
+    beforeEach(() => send.mockReset());
 
-    it('sends the model, token limit, cached system prompt and messages', async () => {
-        stream.mockReturnValue(events());
-        const provider = new BedrockProvider('us-east-2', 'us.anthropic.claude-haiku-5-5', 512);
+    it('sends the model, token limit, system prompt and messages in Converse shape', async () => {
+        send.mockResolvedValue({ stream: events() });
+        const provider = new BedrockProvider('us-east-2', 'us.amazon.ergo-1.0', 4096);
 
-        for await (const _ of provider.streamChat({
-            system: 'You are a translator.',
-            messages: [{ role: 'user', content: 'I miss you' }],
-        })) {
-            // drain
-        }
+        await collect(
+            provider.streamChat({
+                system: 'You are a translator.',
+                messages: [
+                    { role: 'user', content: 'I miss you' },
+                    { role: 'assistant', content: 'اشتقتلك' },
+                    { role: 'user', content: 'And goodbye?' },
+                ],
+            }),
+        );
 
-        expect(stream).toHaveBeenCalledWith({
-            model: 'us.anthropic.claude-haiku-5-5',
-            max_tokens: 512,
-            system: [
-                { type: 'text', text: 'You are a translator.', cache_control: { type: 'ephemeral' } },
+        expect(send.mock.calls[0][0].input).toEqual({
+            modelId: 'us.amazon.ergo-1.0',
+            system: [{ text: 'You are a translator.' }],
+            messages: [
+                { role: 'user', content: [{ text: 'I miss you' }] },
+                { role: 'assistant', content: [{ text: 'اشتقتلك' }] },
+                { role: 'user', content: [{ text: 'And goodbye?' }] },
             ],
-            messages: [{ role: 'user', content: 'I miss you' }],
+            inferenceConfig: { maxTokens: 4096 },
         });
     });
 
-    it('yields only the text deltas, in order', async () => {
-        stream.mockReturnValue(
-            events(
-                { type: 'message_start' },
-                { type: 'content_block_delta', delta: { type: 'text_delta', text: 'اشتقت' } },
-                { type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: '{}' } },
-                { type: 'content_block_delta', delta: { type: 'text_delta', text: 'لك' } },
-                { type: 'message_stop' },
+    it('yields only answer text, skipping reasoning and other events', async () => {
+        send.mockResolvedValue({
+            stream: events(
+                { messageStart: { role: 'assistant' } },
+                { contentBlockDelta: { delta: { reasoningContent: { text: 'thinking…' } } } },
+                { contentBlockDelta: { delta: { text: 'اشتقت' } } },
+                { contentBlockDelta: { delta: { text: 'لك' } } },
+                { messageStop: { stopReason: 'end_turn' } },
+                { metadata: { usage: { inputTokens: 10, outputTokens: 5 } } },
             ),
-        );
+        });
         const provider = new BedrockProvider('us-east-2', 'm', 100);
 
-        const chunks: string[] = [];
-        for await (const text of provider.streamChat({ system: 's', messages: [] })) chunks.push(text);
+        expect(await collect(provider.streamChat({ system: 's', messages: [] }))).toEqual(['اشتقت', 'لك']);
+    });
 
-        expect(chunks).toEqual(['اشتقت', 'لك']);
+    it('yields nothing when Bedrock returns no stream', async () => {
+        send.mockResolvedValue({});
+        const provider = new BedrockProvider('us-east-2', 'm', 100);
+
+        expect(await collect(provider.streamChat({ system: 's', messages: [] }))).toEqual([]);
     });
 });

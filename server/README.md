@@ -14,9 +14,9 @@ piece exists.
  │ chatStore.ts  │                └──────────────────┘
  │ ChatService   │  JWT + stream  ┌──────────────────────────────┐        ┌─────────┐
  │               │───────────────▶│ Lambda: zaqzaq-chat          │───────▶│ Bedrock │
- │               │◀── NDJSON ─────│ (Function URL, RESPONSE_STREAM)◀──────│ Claude  │
+ │               │◀── NDJSON ─────│ (Function URL, RESPONSE_STREAM)◀──────│ Ergo 1.0│
  └───────────────┘                │  1. verify JWT (JWKS, local) │        └─────────┘
-                                  │  2. atomic quota (DynamoDB)  │     Haiku 4.5
+                                  │  2. atomic quota (DynamoDB)  │     (Amazon)
                                   │  3. provider.streamChat()    │     (Gemini: fallback
                                   └──────────────────────────────┘      via MODEL_PROVIDER)
                                   ┌──────────────┐  ┌──────────────────────┐
@@ -47,8 +47,8 @@ piece exists.
   our code runs; compare `src/handlers/me.ts` (no auth code) with
   `src/handlers/chat.ts` (manual verify — Function URLs have no managed
   authorizer).
-- **Amazon Bedrock** — runs the model (Claude Haiku 4.5). The Lambda calls it
-  with its IAM role, so there's no model API key, and the role may invoke only
+- **Amazon Bedrock** — runs the model (Amazon Ergo 1.0) through the model-neutral
+  Converse API. The Lambda calls it with its IAM role, so there's no model API key, and the role may invoke only
   that one model. Bedrock doesn't use prompts or replies to train models.
 - **Secrets Manager** — holds a Gemini key, used only if you redeploy with
   `MODEL_PROVIDER=gemini` as a fallback. Delete it once Bedrock has settled in.
@@ -113,16 +113,18 @@ the OAuth console work.
 
 One-time, in the AWS console (us-east-2):
 
-1. **Amazon Bedrock → Model catalog → Claude Haiku 4.5.** The first time you
-   use an Anthropic model, Bedrock asks for a short use-case form; submit it.
-2. Accept the model's offer (terms and pricing) if Bedrock asks.
+1. **Amazon Bedrock → Model catalog → Amazon Ergo 1.0 → Open in playground**,
+   and send one message.
+2. If Bedrock asks for a use-case form (it does the first time an account uses
+   an Anthropic model) or to accept the model's terms and pricing, do so.
+   For this account that's already done.
 
 A brand-new account may first need AWS's verification for Bedrock, which
 usually clears within 2 hours. Check access from your machine:
 
 ```sh
 aws bedrock-runtime converse --region us-east-2 \
-  --model-id us.anthropic.claude-haiku-4-5-20251001-v1:0 \
+  --model-id us.amazon.ergo-1.0 \
   --messages '[{"role":"user","content":[{"text":"Say ok"}]}]' \
   --inference-config maxTokens=5
 ```
@@ -131,10 +133,14 @@ To use a different Bedrock model, enable it the same way and deploy with
 `BEDROCK_MODEL_ID=<inference profile ID>` (keep the `us.` prefix so requests
 stay in the US). The IAM policy follows the ID automatically.
 
-Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`, about a tenth of Haiku
-4.5's price) is listed in us-east-2 but this account gets "not available for
-this account" for the 5.5 models; access has to be requested from AWS. Once
-granted, deploy with `BEDROCK_MODEL_ID=us.anthropic.claude-haiku-5-5`.
+Ergo is a reasoning model: it thinks before answering, which is billed as
+output and delays the first streamed text by a few seconds. That's why
+`MAX_OUTPUT_TOKENS` defaults to 4096; at 1024 some replies come back empty.
+
+Models compared for Palestinian dialect (Dec 2026, 6 prompts): Ergo 1.0 and
+Claude Opus 4.6 made no mistakes; Sonnet 4.6 one; Haiku 4.5, Mistral Large 3,
+DeepSeek V3.2 and Qwen3 slipped into Egyptian, Iraqi or MSA forms. The Claude
+5.x and OpenAI models report "not available for this account".
 
 ### 1.2 Deploy
 
@@ -437,7 +443,7 @@ At validation scale (say, 50 users × 20 msgs/day):
 
 | Service | Cost driver | Expectation |
 |---|---|---|
-| Bedrock (Claude Haiku 4.5) | input + output tokens | ≈ $3.85 per 1,000 messages |
+| Bedrock (Amazon Ergo 1.0) | input + output tokens (incl. hidden reasoning) | ≈ $4 per 1,000 messages |
 | Lambda | requests + GB-seconds | ~free (1M req/mo free tier) |
 | DynamoDB | on-demand reads/writes | pennies |
 | Cognito | MAUs | free ≤ 10k MAU (Lite tier) |

@@ -1,42 +1,48 @@
-import AnthropicBedrock from '@anthropic-ai/bedrock-sdk';
+import { BedrockRuntimeClient, ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime';
 import type { ModelProvider, StreamChatInput } from './ModelProvider.js';
 
-/** The default model: Claude Haiku 4.5 through the US cross-region inference profile. */
-export const DEFAULT_BEDROCK_MODEL_ID = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
+/** The default model: Amazon Ergo 1.0 through the US cross-region inference profile. */
+export const DEFAULT_BEDROCK_MODEL_ID = 'us.amazon.ergo-1.0';
 
 /**
- * Claude on Amazon Bedrock, via the official Anthropic Bedrock SDK.
+ * Any chat model on Amazon Bedrock, through the Converse API.
  *
- * Uses the standard bedrock-runtime endpoint (InvokeModelWithResponseStream),
- * signed with the Lambda's IAM role: no API key. The model ID is an inference
- * profile ID (`us.`-prefixed), which routes requests across US regions only,
- * matching the privacy policy's "in the United States".
+ * Converse is Bedrock's model-neutral API, so switching models (Ergo, Claude,
+ * Nova…) is only a change of BEDROCK_MODEL_ID. Requests are signed with the
+ * Lambda's IAM role: no API key. The model ID is an inference profile ID
+ * (`us.`-prefixed), which routes requests across US regions only, matching the
+ * privacy policy's "in the United States".
+ *
+ * Reasoning models such as Ergo think before answering and stream that as
+ * reasoning blocks. Those are skipped: only the answer text is yielded, so the
+ * first text arrives once the model has finished thinking. Reasoning counts
+ * against maxTokens, so keep MAX_OUTPUT_TOKENS generous.
  */
 export class BedrockProvider implements ModelProvider {
-    private readonly client: AnthropicBedrock;
+    private readonly client: BedrockRuntimeClient;
 
     constructor(
         awsRegion: string,
         private readonly model: string,
         private readonly maxOutputTokens: number,
     ) {
-        this.client = new AnthropicBedrock({ awsRegion });
+        this.client = new BedrockRuntimeClient({ region: awsRegion });
     }
 
     async *streamChat({ system, messages }: StreamChatInput): AsyncIterable<string> {
-        const stream = this.client.messages.stream({
-            model: this.model,
-            max_tokens: this.maxOutputTokens,
-            // The system prompt is resent on every turn, so mark it as a cache
-            // breakpoint: cached reads bill at a fraction of the input price.
-            system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-            messages: messages.map(m => ({ role: m.role, content: m.content })),
-        });
+        const response = await this.client.send(
+            new ConverseStreamCommand({
+                modelId: this.model,
+                system: [{ text: system }],
+                messages: messages.map(m => ({ role: m.role, content: [{ text: m.content }] })),
+                inferenceConfig: { maxTokens: this.maxOutputTokens },
+            }),
+        );
+        if (!response.stream) return;
 
-        for await (const event of stream) {
-            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-                yield event.delta.text;
-            }
+        for await (const event of response.stream) {
+            const text = event.contentBlockDelta?.delta?.text;
+            if (text) yield text;
         }
     }
 }

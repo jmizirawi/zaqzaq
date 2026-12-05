@@ -3,7 +3,9 @@ import type { ModelProvider } from './ModelProvider.js';
 import { GeminiProvider } from './GeminiProvider.js';
 import { BedrockProvider, DEFAULT_BEDROCK_MODEL_ID } from './BedrockProvider.js';
 
-const MAX_OUTPUT_TOKENS = parseInt(process.env.MAX_OUTPUT_TOKENS ?? '1024', 10);
+// Generous because reasoning models (Ergo) spend output tokens thinking before
+// they answer; a low cap can leave nothing for the reply itself.
+const MAX_OUTPUT_TOKENS = parseInt(process.env.MAX_OUTPUT_TOKENS ?? '4096', 10);
 
 // Cached across warm invocations of the same Lambda container — the secret is
 // fetched once per cold start, not once per request.

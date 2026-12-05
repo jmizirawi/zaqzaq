@@ -22,11 +22,11 @@ import { fileURLToPath } from 'node:url';
 const LOG_RETENTION = logs.RetentionDays.ONE_MONTH;
 
 /**
- * The chat model: a Bedrock inference profile ID. Defaults to Claude Haiku 4.5
+ * The chat model: a Bedrock inference profile ID. Defaults to Amazon Ergo 1.0
  * routed within the US (keep in step with DEFAULT_BEDROCK_MODEL_ID in
  * src/providers/BedrockProvider.ts). Override with BEDROCK_MODEL_ID at deploy.
  */
-const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
+const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID || 'us.amazon.ergo-1.0';
 
 const src = (rel: string) => fileURLToPath(new URL(`../src/${rel}`, import.meta.url));
 
@@ -188,7 +188,7 @@ export class ZaqzaqChatStack extends cdk.Stack {
                 GEMINI_MODEL: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
                 BEDROCK_MODEL_ID: BEDROCK_MODEL_ID,
                 FREE_DAILY_LIMIT: process.env.FREE_DAILY_LIMIT ?? '20',
-                MAX_OUTPUT_TOKENS: process.env.MAX_OUTPUT_TOKENS ?? '1024',
+                MAX_OUTPUT_TOKENS: process.env.MAX_OUTPUT_TOKENS ?? '4096',
             },
         });
 
