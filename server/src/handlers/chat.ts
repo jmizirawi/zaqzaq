@@ -3,7 +3,7 @@ import { AuthError, verifyAuthHeader } from '../lib/auth.js';
 import { consumeQuota } from '../lib/quota.js';
 import { getProvider } from '../providers/index.js';
 import type { ChatTurn } from '../providers/ModelProvider.js';
-import { SIDO_SYSTEM_PROMPT } from '../prompts/sido.js';
+import { systemPromptFor } from '../prompts/system.js';
 
 /**
  * The streaming chat proxy.
@@ -16,6 +16,10 @@ import { SIDO_SYSTEM_PROMPT } from '../prompts/sido.js';
  * output. Order matters: quota is charged before the model call so a capped
  * user never costs an inference call, and auth comes first so anonymous
  * traffic never touches DynamoDB.
+ *
+ * The request also carries a `mode` ("ask" | "translate") selecting which
+ * system prompt to run. The client only names the mode — the prompts themselves
+ * stay server-side.
  *
  * Wire protocol: NDJSON — one JSON object per line:
  *   {"type":"delta","text":"..."}      streamed text chunk
@@ -33,9 +37,16 @@ const MAX_MESSAGE_CHARS = 2000;
 
 interface ChatRequestBody {
     messages: ChatTurn[];
+    mode?: string;
 }
 
-function parseBody(event: any): ChatTurn[] {
+interface ParsedRequest {
+    messages: ChatTurn[];
+    /** Raw, unvalidated — systemPromptFor() falls back to "ask" for anything odd. */
+    mode: unknown;
+}
+
+function parseBody(event: any): ParsedRequest {
     const raw = event.isBase64Encoded
         ? Buffer.from(event.body ?? '', 'base64').toString('utf8')
         : (event.body ?? '');
@@ -53,7 +64,7 @@ function parseBody(event: any): ChatTurn[] {
     if (messages[messages.length - 1].role !== 'user') {
         throw new Error('last message must be from the user');
     }
-    return messages;
+    return { messages, mode: body.mode };
 }
 
 export const handler = awslambda.streamifyResponse(async (event, responseStream) => {
@@ -80,9 +91,9 @@ export const handler = awslambda.streamifyResponse(async (event, responseStream)
     }
 
     // 2. Validate input
-    let messages: ChatTurn[];
+    let request: ParsedRequest;
     try {
-        messages = parseBody(event);
+        request = parseBody(event);
     } catch (err) {
         return fail(400, err instanceof Error ? err.message : 'bad request');
     }
@@ -105,8 +116,8 @@ export const handler = awslambda.streamifyResponse(async (event, responseStream)
         // 4. Stream from whichever provider MODEL_PROVIDER selects
         const provider = await getProvider();
         for await (const delta of provider.streamChat({
-            system: SIDO_SYSTEM_PROMPT,
-            messages,
+            system: systemPromptFor(request.mode),
+            messages: request.messages,
         })) {
             send({ type: 'delta', text: delta });
         }

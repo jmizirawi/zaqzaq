@@ -16,9 +16,18 @@ export const chatConfig = {
     /** Must be registered as a callback URL on the Cognito app client. */
     redirectUri:
         (import.meta.env.VITE_OAUTH_REDIRECT_URI as string | undefined) ?? 'zaqzaq://auth',
+    /**
+     * Swap the real backend for MockChatService: instant sign-in and canned
+     * replies, so the chat tab is testable without deploying the AWS stack.
+     *
+     * Deliberately ANDed with DEV — a release build ignores the flag even if
+     * VITE_CHAT_MOCK=true is left in .env, so the auth bypass can't ship.
+     */
+    useMock: import.meta.env.DEV && import.meta.env.VITE_CHAT_MOCK === 'true',
 };
 
 export const isChatConfigured = () =>
+    chatConfig.useMock ||
     Boolean(
         chatConfig.chatFunctionUrl &&
         chatConfig.apiBaseUrl &&

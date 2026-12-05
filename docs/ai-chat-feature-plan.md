@@ -1,4 +1,4 @@
-# Plan: AI Chat Tab — "Sido" (Palestinian Grandpa) for zaqzaq
+# Plan: AI Chat Tab for zaqzaq
 
 ## Context
 
@@ -7,7 +7,7 @@ zaqzaq is a Palestinian Arabic learning app: **Tauri 2 + Vue 3 (Composition API)
 - Ask questions about Palestinian Arabic, and
 - Translate words/phrases Arabic↔English,
 
-talking to an agent with the personality of a **sarcastic Palestinian grandpa ("Sido")**.
+talking to an assistant that gives **accurate, straightforward answers grounded in Colloquial Palestinian Arabic** — no persona, no humour.
 
 This is the first feature that requires a server: we must keep model credentials off-device, authenticate users, and **meter free usage** (a client cannot be trusted to enforce its own limits). Decisions made with the user:
 
@@ -77,7 +77,7 @@ export interface ModelProvider {
 ```
 
 - `GeminiProvider` — calls Gemini Flash `streamGenerateContent` (SSE), maps deltas to strings. Maps our `system`/`messages` to Gemini's `systemInstruction` + `contents`. **Verify the current Gemini Flash model ID and free-tier limits at build time** (model names and quotas change; e.g. a Flash/Flash-Lite tier).
-- `BedrockProvider` (future) — `InvokeModelWithResponseStream` with the Messages API shape. On Bedrock, Claude model IDs are `anthropic.`-prefixed (e.g. `anthropic.claude-sonnet-4-6`, `anthropic.claude-haiku-4-5`) and require enabling model access in the Bedrock console (region-gated); Amazon Nova IDs are `amazon.nova-lite-*`. Manual system-prompt prompt-caching is available on Bedrock (auto caching is not) — worth using since the Sido system prompt is resent every turn.
+- `BedrockProvider` (future) — `InvokeModelWithResponseStream` with the Messages API shape. On Bedrock, Claude model IDs are `anthropic.`-prefixed (e.g. `anthropic.claude-sonnet-4-6`, `anthropic.claude-haiku-4-5`) and require enabling model access in the Bedrock console (region-gated); Amazon Nova IDs are `amazon.nova-lite-*`. Manual system-prompt prompt-caching is available on Bedrock (auto caching is not) — worth using since the system prompt is resent every turn.
 - Selection via `MODEL_PROVIDER` env var (`gemini` | `bedrock`).
 
 ### 1.4 Usage metering — DynamoDB `Users` table
@@ -93,12 +93,15 @@ export interface ModelProvider {
 ### 1.6 Secrets & config
 - `GEMINI_API_KEY` in **AWS Secrets Manager** (read by the chat Lambda). Eliminated once on Bedrock (IAM role replaces the key).
 
-### 1.7 The Sido system prompt (persona)
-Stored server-side (never shipped to the client) so it's tunable without an app release. Representative starting point:
+### 1.7 The system prompts (one per mode)
+Stored server-side (never shipped to the client) so they're tunable without an app release. The chat tab has two modes; the request body carries `mode` and the handler resolves it to a prompt, defaulting to `ask` for anything unrecognised so older clients keep working.
 
-> You are **Sido**, a Palestinian grandfather from [village/city heritage]. You teach Palestinian Arabic (the Levantine/Palestinian dialect, not just MSA) and translate between Arabic and English. You are warm underneath but **dryly sarcastic** — you tease the learner like a real teta/sido would, then actually help. Keep answers short and practical. When translating, give the **Palestinian dialect** form first, then a transliteration, then the English, and note when MSA differs. Use real examples a Palestinian would say. Occasional light Arabic interjections (يلا، يا حبيبي، شو هاد) are welcome. Never break character; never be mean-spirited; keep it family-friendly.
+Both share a preamble: **Colloquial Palestinian Arabic** (the spoken dialect, not MSA), a fixed transliteration scheme, accuracy over guessing, and the on-topic guardrail (language/translation/culture; decline unrelated requests briefly).
 
-Guardrails: stay on-topic (language/translation/culture), refuse unrelated requests in-character, keep output concise to control token cost.
+- **`ask`** — open-ended and conversational. Differences between words, why a phrase is used the way it is, what to say in a situation, cultural and food questions. Leads with the answer, no preamble or sign-off, gives Arabic script + transliteration for every word it names, and brings in gender/number/conjugation only where it answers the question.
+- **`translate`** — a strict, single-purpose formatter with a fixed output shape. English in → Arabic script on its own line, transliteration on its own line, then up to four short bullets (register, feminine/plural forms, alternates, regional variation). Arabic in → the natural English meaning, then the same style of bullets. No preamble, no sign-off, no follow-up questions; an instruction plainly addressed to the assistant gets a one-line pointer back to Ask.
+
+Keeping output concise in both modes is also what controls token cost.
 
 ---
 
@@ -108,19 +111,19 @@ Follow existing patterns exactly: a `View` per tab, a Pinia store, a service lay
 
 ### 2.1 New tab wiring (mirror the existing 2-tab setup)
 - `src/router/index.ts` — add `{ path: '/chat', name: 'chat', component: ChatView }`.
-- `src/components/BottomNav.vue` — add a third `<router-link to="/chat">` with a `MessageCircle` icon and label "Sido" (or "Chat"); follow the existing `nav-tab`/`active-class` markup.
+- `src/components/BottomNav.vue` — add a third `<router-link to="/chat">` with a `MessageCircle` icon and label "Chat"; follow the existing `nav-tab`/`active-class` markup.
 - `src/App.vue` — extend `TAB_ORDER` to `{ '/': 0, '/library': 1, '/chat': 2 }` so the existing slide transition/scroll-reset logic includes the new tab.
 
 ### 2.2 New view — `src/views/ChatView.vue`
 - Scrollable message list above a sticky input row (model the input on `src/components/SearchBar.vue`; reuse its `dir="auto"` bidirectional handling so Arabic and English both render correctly — RTL bubbles for Arabic, LTR for English).
-- Message bubbles: new `src/components/ChatBubble.vue` styled from `_variables.scss` tokens (accent bubble for user, secondary-bg bubble for Sido), with streaming-in-progress indicator.
-- Quick actions: "Translate" chip and a couple of starter prompts to make intent obvious.
+- Message bubbles: new `src/components/ChatBubble.vue` styled from `_variables.scss` tokens (accent bubble for user, secondary-bg bubble for the assistant), with streaming-in-progress indicator.
+- Mode switch: a segmented control above the message list with **Ask** and **Translate**, selecting the server-side system prompt (§1.7). Each mode keeps its own transcript, starter prompts and input placeholder, so the two contexts never mix.
 - Empty/auth states: if not signed in, show a sign-in prompt; show "X free messages left today" from `GET /me`.
 - Honor mobile safe areas like `BottomNav.vue` (`--safe-inset-bottom` / `--android-inset-bottom`) and the keyboard/visual-viewport handling already in `App.vue`.
 
 ### 2.3 New store — `src/stores/chatStore.ts`
-- State: `messages`, `isStreaming`, `quota` (`remaining`/`resetAt`), `authState`.
-- Actions: `sendMessage()` (appends user turn, opens stream, appends Sido turn incrementally), `loadQuota()`, `signIn()`/`signOut()`.
+- State: `mode`, one transcript per mode (`messages` is the active one), `isStreaming`, `quota` (`remaining`/`resetAt`), `authState`.
+- Actions: `setMode()`, `sendMessage()` (appends user turn, opens stream in the current mode, appends the assistant turn incrementally), `loadQuota()`, `signIn()`/`signOut()`.
 - Keep separate from `dictionaryStore.ts` (clean separation of concerns); reuse the parallel-init pattern already used at app start if chat state needs warming.
 
 ### 2.4 New service — `src/services/ChatService.ts`
@@ -155,7 +158,7 @@ Follow existing patterns exactly: a `View` per tab, a Pinia store, a service lay
 - `src/handlers/me.ts`
 - `src/providers/ModelProvider.ts`, `src/providers/GeminiProvider.ts`, `src/providers/BedrockProvider.ts` (stub for later)
 - `src/lib/auth.ts` (Cognito JWT verification), `src/lib/quota.ts` (DynamoDB atomic counter)
-- `src/prompts/sido.ts` (system prompt)
+- `src/prompts/system.ts` (the `ask` and `translate` system prompts + mode resolution)
 
 ---
 
@@ -164,7 +167,7 @@ Follow existing patterns exactly: a `View` per tab, a Pinia store, a service lay
 1. **Backend skeleton:** CDK stack with Cognito (Apple+Google), DynamoDB Users, chat Lambda (Function URL) + `GeminiProvider`, `/me`. Test with curl using a manually obtained Cognito token.
 2. **Quota enforcement:** atomic DynamoDB counter + quota-exceeded path; verify with repeated curl calls.
 3. **Client auth:** deep-link plugin + Cognito PKCE flow in `ChatService.ts`; sign in/out working on desktop, then iOS/Android.
-4. **Chat UI + streaming:** `ChatView.vue` + `ChatBubble.vue` + `chatStore.ts`, streaming reader, tab wiring. Tune the Sido persona.
+4. **Chat UI + streaming:** `ChatView.vue` + `ChatBubble.vue` + `chatStore.ts`, streaming reader, tab wiring. Tune the system prompt.
 5. **Polish:** quota display, RTL/transliteration formatting, empty/error states, optional history persistence.
 6. **(Future) Payments:** custom Tauri IAP plugin + RevenueCat → `/iap-webhook` → DynamoDB entitlement; unlock higher quota / Bedrock-Claude quality for paying users.
 
@@ -174,7 +177,7 @@ Follow existing patterns exactly: a `View` per tab, a Pinia store, a service lay
 
 - **Backend (curl):** obtain a Cognito token via Hosted UI; `curl` the Function URL with `Authorization` header and confirm token-by-token streaming; call it past the daily cap and confirm the quota-exceeded response; `GET /me` returns correct `remaining`/`resetAt`. Negative test: no/invalid token → rejected.
 - **Provider swap:** flip `MODEL_PROVIDER=bedrock` (after enabling Bedrock model access) and confirm the same handler streams from Claude/Nova with no other code change.
-- **Persona quality:** run a fixed set of real Palestinian-dialect prompts and EN↔AR translation cases; check dialect-first output, transliteration, and that the sarcastic-but-helpful tone holds. This is the main signal for whether to graduate from Gemini free tier to Claude on Bedrock.
+- **Answer quality:** run a fixed set of real Palestinian-dialect prompts and EN↔AR translation cases; check dialect-first output, transliteration accuracy, that the answer leads, and that the tone stays neutral and free of filler. This is the main signal for whether to graduate from Gemini free tier to Claude on Bedrock.
 - **Client app:** `npm run dev` (web) for fast UI iteration; `npm run dev:desktop`, then `npm run dev:ios-sim` and `npm run dev:android` to verify the deep-link OAuth round-trip, streaming in the webview, RTL rendering, and safe-area/keyboard behavior on device.
 - **Tests:** add `vitest` unit tests for the quota logic (limit/reset/atomic-fail) and the provider mapping (our message shape → Gemini/Bedrock request) following the existing `npm run test` setup.
 
@@ -184,5 +187,5 @@ Follow existing patterns exactly: a `View` per tab, a Pinia store, a service lay
 
 - **Tauri OAuth & IAP have no first-class plugins.** Deep-link OAuth capture and (future) in-app purchase both require platform glue and device testing — the riskiest client pieces; budget time on real iOS/Android hardware.
 - **Free-tier terms.** Gemini's free tier has rate limits and may use request data to improve their models — acceptable for an MVP, but plan to move to a paid tier (or Bedrock) before serious production traffic; surface this in any privacy disclosure.
-- **Dialect quality is the core bet.** The cheap/free models are weakest exactly at Palestinian dialect + persona. The provider abstraction exists precisely so quality findings can trigger a no-rewrite switch to Claude on Bedrock.
+- **Dialect quality is the core bet.** The cheap/free models are weakest exactly at Palestinian dialect accuracy. The provider abstraction exists precisely so quality findings can trigger a no-rewrite switch to Claude on Bedrock.
 - **Model IDs/quotas drift.** Confirm the current Gemini Flash model ID + free limits, and Bedrock Claude/Nova IDs + regional availability, at implementation time rather than hardcoding from memory.

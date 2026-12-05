@@ -8,6 +8,7 @@ import {
     writeTextFile,
 } from '@tauri-apps/plugin-fs';
 import { chatConfig } from '../config';
+import { MockChatService } from './MockChatService';
 
 /**
  * Auth + chat transport, mirroring the DatabaseService singleton pattern.
@@ -28,6 +29,12 @@ export interface ChatTurn {
     role: 'user' | 'assistant';
     content: string;
 }
+
+/**
+ * Which system prompt the server should run this turn. The prompts themselves
+ * live server-side (server/src/prompts/system.ts) — the client only names one.
+ */
+export type ChatMode = 'ask' | 'translate';
 
 export interface QuotaInfo {
     plan: string;
@@ -287,10 +294,15 @@ export class ChatService {
     }
 
     /**
-     * Streams one chat turn. Reads the NDJSON protocol emitted by the chat
-     * Lambda and dispatches each event to the matching handler.
+     * Streams one chat turn in the given mode. Reads the NDJSON protocol
+     * emitted by the chat Lambda and dispatches each event to the matching
+     * handler.
      */
-    async streamChat(messages: ChatTurn[], handlers: StreamHandlers): Promise<void> {
+    async streamChat(
+        messages: ChatTurn[],
+        mode: ChatMode,
+        handlers: StreamHandlers,
+    ): Promise<void> {
         const token = await this.getValidIdToken();
 
         const res = await fetch(chatConfig.chatFunctionUrl, {
@@ -299,7 +311,7 @@ export class ChatService {
                 Authorization: `Bearer ${token}`,
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ messages }),
+            body: JSON.stringify({ messages, mode }),
         });
 
         if (!res.ok || !res.body) {
@@ -350,4 +362,10 @@ export class ChatService {
     }
 }
 
-export const chatService = new ChatService();
+/**
+ * The mock is a type-only import cycle (MockChatService imports only types
+ * from here), so it erases at compile time and costs nothing at runtime.
+ */
+export const chatService: ChatService | MockChatService = chatConfig.useMock
+    ? new MockChatService()
+    : new ChatService();

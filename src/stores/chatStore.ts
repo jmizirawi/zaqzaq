@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
-import { chatService, type IdentityProvider, type QuotaInfo } from '../services/ChatService';
+import { computed, ref } from 'vue';
+import {
+    chatService,
+    type ChatMode,
+    type IdentityProvider,
+    type QuotaInfo,
+} from '../services/ChatService';
 
 export interface ChatMessage {
     id: number;
@@ -11,7 +16,14 @@ export interface ChatMessage {
 
 export const useChatStore = defineStore('chat', () => {
     // State
-    const messages = ref<ChatMessage[]>([]);
+    const mode = ref<ChatMode>('ask');
+    /**
+     * One transcript per mode. Ask and Translate answer to different prompts,
+     * so keeping them apart means switching tabs never feeds a strict
+     * translation into a conversational follow-up, or vice versa.
+     */
+    const transcripts = ref<Record<ChatMode, ChatMessage[]>>({ ask: [], translate: [] });
+    const messages = computed(() => transcripts.value[mode.value]);
     const isStreaming = ref(false);
     const quota = ref<QuotaInfo | null>(null);
     const quotaExceededUntil = ref<number | null>(null);
@@ -48,22 +60,33 @@ export const useChatStore = defineStore('chat', () => {
         }
     }
 
+    function setMode(next: ChatMode) {
+        if (isStreaming.value) return;
+        mode.value = next;
+        errorMessage.value = null;
+    }
+
     async function sendMessage(text: string) {
         const trimmed = text.trim();
         if (!trimmed || isStreaming.value || authState.value !== 'signedIn') return;
 
+        // Pinned for the whole turn so the reply lands in the transcript it was
+        // asked in, whatever the UI does while it streams.
+        const turnMode = mode.value;
+        const transcript = transcripts.value[turnMode];
+
         errorMessage.value = null;
-        messages.value.push({ id: nextId++, role: 'user', content: trimmed });
+        transcript.push({ id: nextId++, role: 'user', content: trimmed });
 
         // History sent to the server: plain role/content turns.
-        const history = messages.value.map(m => ({ role: m.role, content: m.content }));
+        const history = transcript.map(m => ({ role: m.role, content: m.content }));
 
         const reply: ChatMessage = { id: nextId++, role: 'assistant', content: '' };
-        messages.value.push(reply);
+        transcript.push(reply);
         isStreaming.value = true;
 
         try {
-            await chatService.streamChat(history, {
+            await chatService.streamChat(history, turnMode, {
                 onDelta(delta) {
                     reply.content += delta;
                 },
@@ -81,7 +104,9 @@ export const useChatStore = defineStore('chat', () => {
                     quotaExceededUntil.value = resetAt;
                     if (quota.value) quota.value = { ...quota.value, remaining: 0 };
                     // Drop the empty assistant bubble; the view shows a notice.
-                    messages.value = messages.value.filter(m => m.id !== reply.id);
+                    transcripts.value[turnMode] = transcripts.value[turnMode].filter(
+                        m => m.id !== reply.id,
+                    );
                 },
                 onError(message) {
                     if (!reply.content) {
@@ -113,17 +138,19 @@ export const useChatStore = defineStore('chat', () => {
 
     async function signOut() {
         await chatService.signOut();
-        messages.value = [];
+        transcripts.value = { ask: [], translate: [] };
         quotaExceededUntil.value = null;
     }
 
+    /** Clears the active mode's transcript; the other mode's is left alone. */
     function clearConversation() {
-        messages.value = [];
+        transcripts.value[mode.value] = [];
         errorMessage.value = null;
     }
 
     return {
         // State
+        mode,
         messages,
         isStreaming,
         quota,
@@ -134,6 +161,7 @@ export const useChatStore = defineStore('chat', () => {
         // Actions
         initialize,
         loadQuota,
+        setMode,
         sendMessage,
         signIn,
         signOut,

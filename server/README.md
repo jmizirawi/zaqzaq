@@ -1,6 +1,6 @@
 # zaqzaq chat backend — AWS walkthrough
 
-The serverless backend for the "Sido" AI chat tab. This README doubles as a
+The serverless backend for the AI chat tab. This README doubles as a
 learning guide: it walks through every AWS step from a fresh account to a
 working, streaming, quota-enforced chat endpoint — and explains *why* each
 piece exists.
@@ -213,12 +213,25 @@ CHAT_URL=<ChatFunctionUrl output>
 curl -N "$CHAT_URL" \
   -H "Authorization: Bearer $ID_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"messages":[{"role":"user","content":"How do I say hello in Palestinian Arabic?"}]}'
+  -d '{"mode":"ask","messages":[{"role":"user","content":"How do I say hello in Palestinian Arabic?"}]}'
 ```
 
 `-N` disables curl buffering — you should see `{"type":"delta",...}` lines
 appear *incrementally*, ending with `{"type":"done","remaining":19,...}`.
 That trickle is the whole point of the Function URL streaming setup.
+
+`mode` picks the system prompt (`server/src/prompts/system.ts`) and mirrors the
+segmented control in the app: `"ask"` is open-ended and conversational,
+`"translate"` is a strict EN↔Palestinian-Arabic formatter. It's optional and
+anything unrecognised falls back to `"ask"`, so old clients keep working. Swap
+it in the call above to check the strict output shape:
+
+```sh
+curl -N "$CHAT_URL" \
+  -H "Authorization: Bearer $ID_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"translate","messages":[{"role":"user","content":"I miss you"}]}'
+```
 
 ### 2.3 Check quota, hit the cap, get rejected
 
@@ -372,9 +385,9 @@ npx cdk deploy
 ```
 
 Nothing else changes — same Lambda, same auth, same quota. The Lambda's IAM
-role already carries `bedrock:InvokeModel*`, and the provider marks the Sido
-system prompt as a prompt-cache breakpoint (Bedrock supports manual caching,
-so the persona re-sent every turn bills at ~10% after the first request).
+role already carries `bedrock:InvokeModel*`, and the provider marks the system
+prompt as a prompt-cache breakpoint (Bedrock supports manual caching, so the
+prompt re-sent every turn bills at ~10% after the first request).
 Afterwards you can delete the Gemini secret.
 
 ## Costs

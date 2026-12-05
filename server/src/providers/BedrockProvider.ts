@@ -29,7 +29,7 @@ export class BedrockProvider implements ModelProvider {
         const stream = this.client.messages.stream({
             model: this.model,
             max_tokens: this.maxOutputTokens,
-            // The Sido persona is resent on every turn, so mark it as a cache
+            // The system prompt is resent on every turn, so mark it as a cache
             // breakpoint: Bedrock supports manual prompt caching, which bills
             // cached reads at ~10% of the normal input price.
             system: [

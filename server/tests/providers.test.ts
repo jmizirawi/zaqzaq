@@ -10,8 +10,8 @@ describe('toGeminiRequest', () => {
     ];
 
     it('maps the system prompt into systemInstruction', () => {
-        const req = toGeminiRequest('You are Sido.', messages, 1024);
-        expect(req.systemInstruction).toEqual({ parts: [{ text: 'You are Sido.' }] });
+        const req = toGeminiRequest('You are a translator.', messages, 1024);
+        expect(req.systemInstruction).toEqual({ parts: [{ text: 'You are a translator.' }] });
     });
 
     it('renames the assistant role to "model" (Gemini convention)', () => {

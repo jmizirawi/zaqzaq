@@ -12,7 +12,7 @@
 
     <router-link to="/chat" class="nav-tab" active-class="active">
       <MessageCircle :size="22" />
-      <span class="nav-label">Sido</span>
+      <span class="nav-label">Chat</span>
     </router-link>
   </nav>
 </template>

@@ -3,7 +3,7 @@
     <!-- Backend not configured (no .env yet) -->
     <div v-if="!configured" class="empty-state">
       <MessageCircle :size="48" class="empty-icon" />
-      <h2>Sido isn't home yet</h2>
+      <h2>Chat isn't set up yet</h2>
       <p>
         The chat backend isn't configured for this build. See
         <code>server/README.md</code> to deploy it, then fill in
@@ -14,10 +14,10 @@
     <!-- Signed out -->
     <div v-else-if="store.authState !== 'signedIn'" class="empty-state">
       <MessageCircle :size="48" class="empty-icon" />
-      <h2>Chat with Sido</h2>
+      <h2>Chat</h2>
       <p>
-        Your sarcastic Palestinian grandfather. Ask him anything about
-        Palestinian Arabic — he'll tease you, then actually help.
+        Ask for a translation, or anything about Colloquial Palestinian Arabic,
+        and get a straight answer.
       </p>
       <div class="sign-in-buttons" v-if="store.authState === 'signedOut'">
         <button class="sign-in-button" @click="store.signIn('Google')">
@@ -44,14 +44,34 @@
         </button>
       </div>
 
+      <!--
+        Mode switch. The thumb is a separate layer so it can slide between the
+        two halves; the buttons sit above it and stay hit-testable.
+      -->
+      <div class="mode-switch" role="group" aria-label="Chat mode">
+        <span class="mode-thumb" :class="store.mode" aria-hidden="true" />
+        <button
+          v-for="option in modes"
+          :key="option.id"
+          class="mode-option"
+          :class="{ active: store.mode === option.id }"
+          :aria-pressed="store.mode === option.id"
+          :disabled="store.isStreaming"
+          @click="store.setMode(option.id)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
       <div ref="messageList" class="messages">
-        <!-- Empty conversation: intro + starter prompts -->
+        <!-- Empty conversation: what this mode does + starter prompts -->
         <div v-if="store.messages.length === 0" class="starter">
-          <p class="starter-hint">اهلين يا حبيبي — try one of these:</p>
+          <p class="starter-hint">{{ activeMode.hint }}</p>
           <button
-            v-for="prompt in starterPrompts"
+            v-for="prompt in activeMode.starters"
             :key="prompt"
             class="starter-chip"
+            dir="auto"
             @click="send(prompt)"
           >
             {{ prompt }}
@@ -66,7 +86,7 @@
         />
 
         <div v-if="quotaExceeded" class="quota-notice">
-          Sido needs a nap — you've used today's free messages.
+          You've used today's free messages.
           <span v-if="resetsIn">Come back in {{ resetsIn }}.</span>
         </div>
         <p v-if="store.errorMessage" class="error-text">{{ store.errorMessage }}</p>
@@ -79,9 +99,10 @@
           dir="auto"
           type="text"
           enterkeyhint="send"
-          :placeholder="quotaExceeded ? 'Out of messages for today' : 'Ask Sido • اسأل سيدو'"
+          :placeholder="quotaExceeded ? 'Out of messages for today' : activeMode.placeholder"
           :disabled="store.isStreaming || quotaExceeded"
           @keyup.enter="send(draft)"
+          @focus="scrollToBottom"
         />
         <button
           class="send-button"
@@ -96,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Eraser, LogOut, MessageCircle, SendHorizontal } from 'lucide-vue-next';
 import { useChatStore } from '../stores/chatStore';
 import { isChatConfigured } from '../config';
@@ -108,11 +129,34 @@ const configured = isChatConfigured();
 const draft = ref('');
 const messageList = ref<HTMLElement | null>(null);
 
-const starterPrompts = [
-  'How do I say "I miss you" in Palestinian Arabic?',
-  'Translate: شو بتحب تاكل؟',
-  'Teach me a word my teta would use',
+/**
+ * The two modes. `id` is what the server reads to pick a system prompt; the
+ * rest is the copy that frames each mode for the user.
+ */
+const modes = [
+  {
+    id: 'ask' as const,
+    label: 'Ask',
+    hint: 'Ask anything about the language or the culture behind it:',
+    placeholder: 'Ask a question • اسأل سؤال',
+    starters: [
+      'What is the difference between بدي and بحب؟',
+      'How do people greet each other in the morning?',
+      'When would I use يعني in a sentence?',
+    ],
+  },
+  {
+    id: 'translate' as const,
+    label: 'Translate',
+    hint: 'Type English to get Palestinian Arabic, or Arabic to get English:',
+    placeholder: 'Type text to translate • اكتب نص للترجمة',
+    starters: ['I miss you', 'Where are you going?', 'شو بتحب تاكل؟'],
+  },
 ];
+
+const activeMode = computed(
+  () => modes.find(m => m.id === store.mode) ?? modes[0],
+);
 
 const quotaExceeded = computed(
   () =>
@@ -148,10 +192,24 @@ watch(
   scrollToBottom,
 );
 
+// Switching modes swaps in that mode's transcript — show its latest turn.
+watch(() => store.mode, scrollToBottom);
+
+// The keyboard opening shortens the message list; re-pin it so the newest
+// message stays visible right above the input.
+function handleViewportResize() {
+  scrollToBottom();
+}
+
 onMounted(() => {
   if (configured) {
     store.initialize().catch(err => console.error('Chat init failed:', err));
   }
+  window.visualViewport?.addEventListener('resize', handleViewportResize);
+});
+
+onUnmounted(() => {
+  window.visualViewport?.removeEventListener('resize', handleViewportResize);
 });
 </script>
 
@@ -163,6 +221,8 @@ onMounted(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  // No TopBar on this tab, so clear the OS status bar / display cutout here.
+  padding-top: max(env(safe-area-inset-top), var(--android-inset-top, 0px));
 }
 
 // --- Empty / signed-out states ---
@@ -250,6 +310,55 @@ onMounted(() => {
   }
 }
 
+// --- Mode switch ---
+
+.mode-switch {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  margin-bottom: $spacing-sm;
+  border-radius: $radius-full;
+  background-color: $color-bg-secondary;
+}
+
+.mode-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  // Half the track, minus the padding on both sides.
+  width: calc(50% - 3px);
+  border-radius: $radius-full;
+  background-color: $color-bg-input;
+  box-shadow: $shadow-sm;
+  transition: transform 0.2s ease;
+
+  &.translate {
+    transform: translateX(100%);
+  }
+}
+
+.mode-option {
+  position: relative; // above the thumb
+  flex: 1;
+  padding: $spacing-sm 0;
+  border: none;
+  background: none;
+  color: $color-fg-secondary;
+  font-size: $font-size-base;
+  font-weight: $font-weight-bold;
+  cursor: pointer;
+  transition: color 0.2s;
+
+  &.active {
+    color: $color-fg-primary;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
 .messages {
   flex: 1;
   min-height: 0;
@@ -310,6 +419,9 @@ onMounted(() => {
   display: flex;
   gap: $spacing-sm;
   padding-top: $spacing-sm;
+  // Breathing room against the keyboard, which sits directly below the input
+  // once the bottom nav hides.
+  padding-bottom: $spacing-xs;
   flex: 0 0 auto;
 }
 
