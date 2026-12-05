@@ -22,6 +22,7 @@ piece exists.
                                   ┌──────────────┐  ┌──────────────────────┐
                                   │ DynamoDB     │  │ API GW → zaqzaq-me   │
                                   │ zaqzaq-users │  │ GET /me (quota info) │
+                                  │              │  │ DELETE /me (account) │
                                   └──────────────┘  └──────────────────────┘
                                   Secrets Manager: zaqzaq/gemini-api-key
 ```
@@ -265,6 +266,29 @@ curl -si "$CHAT_URL" -d '{"messages":[{"role":"user","content":"hi"}]}' | head -
 curl -s "$API_URL/me" | head -c 200
 # → {"message":"Unauthorized"} (rejected by API Gateway itself)
 ```
+
+### 2.5 Delete an account
+
+Both app stores require in-app account deletion. `DELETE /me` deletes the
+caller's Cognito user (so it can no longer sign in or refresh tokens), then
+their usage row in DynamoDB. Both identifiers come from the verified token, so
+a user can only ever delete themselves. Chat messages are never stored, so
+there is nothing else to remove. Deleting an account that is already gone
+still returns 204, so the app can safely retry.
+
+```sh
+curl -si -X DELETE "$API_URL/me" -H "Authorization: Bearer $ID_TOKEN" | head -1
+# → HTTP/1.1 204 No Content
+```
+
+The ID token stays cryptographically valid until it expires (1 hour), so the
+same token keeps working for a retry. The app discards it immediately after a
+successful deletion.
+
+> **Sign in with Apple:** Apple also asks apps to revoke the user's Apple
+> tokens on deletion. Here Cognito holds those tokens, not our code, and does
+> not revoke them when a user is deleted. The user can remove the app from
+> *Settings → Apple ID → Sign in with Apple* on their device.
 
 ---
 

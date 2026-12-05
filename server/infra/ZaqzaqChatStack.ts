@@ -19,7 +19,7 @@ const src = (rel: string) => fileURLToPath(new URL(`../src/${rel}`, import.meta.
  *   Cognito User Pool (+ Hosted UI, Apple/Google federation)  → who is the user
  *   DynamoDB Users table                                      → how much have they used
  *   Chat Lambda + Function URL (RESPONSE_STREAM)              → streaming model proxy
- *   HTTP API + JWT authorizer → /me Lambda                    → quota display endpoint
+ *   HTTP API + JWT authorizer → /me Lambdas                   → quota display + account deletion
  *   Secrets Manager                                           → Gemini API key (dropped once on Bedrock)
  *
  * Apple/Google IdPs are attached only when their credentials are present in
@@ -213,11 +213,38 @@ export class ZaqzaqChatStack extends cdk.Stack {
         });
         usersTable.grantReadData(meFn);
 
+        // Account deletion (required by both app stores). Kept apart from MeFn
+        // so the read-only quota endpoint never holds delete permissions.
+        const deleteMeFn = new NodejsFunction(this, 'DeleteMeFn', {
+            functionName: 'zaqzaq-delete-me',
+            entry: src('handlers/deleteMe.ts'),
+            runtime: lambda.Runtime.NODEJS_22_X,
+            memorySize: 256,
+            timeout: cdk.Duration.seconds(10),
+            environment: {
+                TABLE_NAME: usersTable.tableName,
+                USER_POOL_ID: userPool.userPoolId,
+            },
+        });
+        // Least privilege: delete one item from this table, one user from this pool.
+        deleteMeFn.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ['dynamodb:DeleteItem'],
+                resources: [usersTable.tableArn],
+            }),
+        );
+        deleteMeFn.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ['cognito-idp:AdminDeleteUser'],
+                resources: [userPool.userPoolArn],
+            }),
+        );
+
         const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
             apiName: 'zaqzaq-api',
             corsPreflight: {
                 allowOrigins: ['*'],
-                allowMethods: [apigwv2.CorsHttpMethod.GET],
+                allowMethods: [apigwv2.CorsHttpMethod.GET, apigwv2.CorsHttpMethod.DELETE],
                 allowHeaders: ['authorization', 'content-type'],
             },
         });
@@ -233,6 +260,13 @@ export class ZaqzaqChatStack extends cdk.Stack {
             path: '/me',
             methods: [apigwv2.HttpMethod.GET],
             integration: new HttpLambdaIntegration('MeIntegration', meFn),
+            authorizer: jwtAuthorizer,
+        });
+
+        httpApi.addRoutes({
+            path: '/me',
+            methods: [apigwv2.HttpMethod.DELETE],
+            integration: new HttpLambdaIntegration('DeleteMeIntegration', deleteMeFn),
             authorizer: jwtAuthorizer,
         });
 
