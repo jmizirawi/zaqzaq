@@ -221,8 +221,9 @@ appear *incrementally*, ending with `{"type":"done","remaining":19,...}`.
 That trickle is the whole point of the Function URL streaming setup.
 
 `mode` picks the system prompt (`server/src/prompts/system.ts`) and mirrors the
-segmented control in the app: `"ask"` is open-ended and conversational,
-`"translate"` is a strict EN↔Palestinian-Arabic formatter. It's optional and
+Translate toggle in the app: `"ask"` (toggle off) is open-ended and
+conversational, `"translate"` (toggle on) translates exactly what was typed —
+Arabic into English, any other language into Palestinian Arabic. It's optional and
 anything unrecognised falls back to `"ask"`, so old clients keep working. Swap
 it in the call above to check the strict output shape:
 

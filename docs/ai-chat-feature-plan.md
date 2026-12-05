@@ -94,12 +94,12 @@ export interface ModelProvider {
 - `GEMINI_API_KEY` in **AWS Secrets Manager** (read by the chat Lambda). Eliminated once on Bedrock (IAM role replaces the key).
 
 ### 1.7 The system prompts (one per mode)
-Stored server-side (never shipped to the client) so they're tunable without an app release. The chat tab has two modes; the request body carries `mode` and the handler resolves it to a prompt, defaulting to `ask` for anything unrecognised so older clients keep working.
+Stored server-side (never shipped to the client) so they're tunable without an app release. The chat tab is conversational (`ask`) unless its Translate toggle is on (`translate`); the request body carries `mode` and the handler resolves it to a prompt, defaulting to `ask` for anything unrecognised so older clients keep working.
 
 Both share a preamble: **Colloquial Palestinian Arabic** (the spoken dialect, not MSA), a fixed transliteration scheme, accuracy over guessing, and the on-topic guardrail (language/translation/culture; decline unrelated requests briefly).
 
 - **`ask`** — open-ended and conversational. Differences between words, why a phrase is used the way it is, what to say in a situation, cultural and food questions. Leads with the answer, no preamble or sign-off, gives Arabic script + transliteration for every word it names, and brings in gender/number/conjugation only where it answers the question.
-- **`translate`** — a strict, single-purpose formatter with a fixed output shape. English in → Arabic script on its own line, transliteration on its own line, then up to four short bullets (register, feminine/plural forms, alternates, regional variation). Arabic in → the natural English meaning, then the same style of bullets. No preamble, no sign-off, no follow-up questions; an instruction plainly addressed to the assistant gets a one-line pointer back to Ask.
+- **`translate`** — a strict, single-purpose formatter with a fixed output shape that translates exactly what was typed, even when it is phrased as a question or instruction; it never answers. Arabic in (Arabic script or Arabizi) → the natural English meaning, then up to four short bullets. Any other language in → Arabic script on its own line, transliteration on its own line, then up to four short bullets (register, feminine/plural forms, alternates, regional variation). No preamble, no sign-off, no follow-up questions. The client sends only the message being translated, with no history, and the on-topic guardrail does not apply.
 
 Keeping output concise in both modes is also what controls token cost.
 
@@ -117,12 +117,12 @@ Follow existing patterns exactly: a `View` per tab, a Pinia store, a service lay
 ### 2.2 New view — `src/views/ChatView.vue`
 - Scrollable message list above a sticky input row (model the input on `src/components/SearchBar.vue`; reuse its `dir="auto"` bidirectional handling so Arabic and English both render correctly — RTL bubbles for Arabic, LTR for English).
 - Message bubbles: new `src/components/ChatBubble.vue` styled from `_variables.scss` tokens (accent bubble for user, secondary-bg bubble for the assistant), with streaming-in-progress indicator.
-- Mode switch: a segmented control above the message list with **Ask** and **Translate**, selecting the server-side system prompt (§1.7). Each mode keeps its own transcript, starter prompts and input placeholder, so the two contexts never mix.
+- Translate toggle: a single on/off switch above the message list (remembered across launches). Off sends `ask`, on sends `translate` (§1.7). Both share one transcript, so a follow-up question can refer back to a translation; translated messages are tagged in the transcript, and the starter prompts and input placeholder follow the toggle.
 - Empty/auth states: if not signed in, show a sign-in prompt; show "X free messages left today" from `GET /me`.
 - Honor mobile safe areas like `BottomNav.vue` (`--safe-inset-bottom` / `--android-inset-bottom`) and the keyboard/visual-viewport handling already in `App.vue`.
 
 ### 2.3 New store — `src/stores/chatStore.ts`
-- State: `mode`, one transcript per mode (`messages` is the active one), `isStreaming`, `quota` (`remaining`/`resetAt`), `authState`.
+- State: `translateOn`, one transcript (`messages`), `isStreaming`, `quota` (`remaining`/`resetAt`), `authState`.
 - Actions: `setMode()`, `sendMessage()` (appends user turn, opens stream in the current mode, appends the assistant turn incrementally), `loadQuota()`, `signIn()`/`signOut()`.
 - Keep separate from `dictionaryStore.ts` (clean separation of concerns); reuse the parallel-init pattern already used at app start if chat state needs warming.
 

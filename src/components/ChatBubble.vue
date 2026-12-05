@@ -5,15 +5,22 @@
       English explanation with Arabic examples, and the bidi algorithm still
       lays out each Arabic run right-to-left inside the LTR paragraph.
     -->
-    <div class="bubble" :class="{ error: message.error }" dir="ltr">
-      <template v-if="showTyping">
-        <span class="typing">
-          <span class="dot" /><span class="dot" /><span class="dot" />
-        </span>
-      </template>
-      <!-- Assistant replies are Markdown; the user's own text never is. -->
-      <div v-else-if="message.role === 'assistant'" class="markdown" @click="onClick" v-html="html" />
-      <template v-else>{{ message.content }}</template>
+    <div class="bubble-stack">
+      <!-- Marks what was sent with the Translate toggle on. -->
+      <span v-if="message.role === 'user' && message.translation" class="bubble-tag">
+        <Languages :size="12" aria-hidden="true" />
+        Translate
+      </span>
+      <div class="bubble" :class="{ error: message.error }" dir="ltr">
+        <template v-if="showTyping">
+          <span class="typing">
+            <span class="dot" /><span class="dot" /><span class="dot" />
+          </span>
+        </template>
+        <!-- Assistant replies are Markdown; the user's own text never is. -->
+        <div v-else-if="message.role === 'assistant'" class="markdown" @click="onClick" v-html="html" />
+        <template v-else>{{ message.content }}</template>
+      </div>
     </div>
   </div>
 </template>
@@ -21,6 +28,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { Languages } from 'lucide-vue-next';
 import type { ChatMessage } from '../stores/chatStore';
 import { renderMarkdown } from '../utils/markdown';
 
@@ -61,8 +69,31 @@ function onClick(event: MouseEvent) {
   }
 }
 
-.bubble {
+.bubble-stack {
+  display: flex;
+  flex-direction: column;
   max-width: 85%;
+
+  .user & {
+    align-items: flex-end;
+  }
+
+  .assistant & {
+    align-items: flex-start;
+  }
+}
+
+.bubble-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $color-fg-secondary;
+}
+
+.bubble {
+  max-width: 100%;
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-lg;
   font-size: $font-size-base;

@@ -44,31 +44,26 @@
         </button>
       </div>
 
-      <!--
-        Mode switch. The thumb is a separate layer so it can slide between the
-        two halves; the buttons sit above it and stay hit-testable.
-      -->
-      <div class="mode-switch" role="group" aria-label="Chat mode">
-        <span class="mode-thumb" :class="store.mode" aria-hidden="true" />
-        <button
-          v-for="option in modes"
-          :key="option.id"
-          class="mode-option"
-          :class="{ active: store.mode === option.id }"
-          :aria-pressed="store.mode === option.id"
-          :disabled="store.isStreaming"
-          @click="store.setMode(option.id)"
-        >
-          {{ option.label }}
-        </button>
-      </div>
+      <!-- Translate toggle: the whole row is the hit target. -->
+      <button
+        class="translate-toggle"
+        :class="{ on: store.translateOn }"
+        role="switch"
+        :aria-checked="store.translateOn"
+        @click="store.setTranslate(!store.translateOn)"
+      >
+        <span class="translate-label">Translate only</span>
+        <span class="switch-track" aria-hidden="true">
+          <span class="switch-thumb" />
+        </span>
+      </button>
 
       <div ref="messageList" class="messages">
-        <!-- Empty conversation: what this mode does + starter prompts -->
+        <!-- Empty conversation: what the tab does right now + starter prompts -->
         <div v-if="store.messages.length === 0" class="starter">
-          <p class="starter-hint">{{ activeMode.hint }}</p>
+          <p class="starter-hint">{{ prompts.hint }}</p>
           <button
-            v-for="prompt in activeMode.starters"
+            v-for="prompt in prompts.starters"
             :key="prompt"
             class="starter-chip"
             dir="auto"
@@ -99,7 +94,7 @@
           dir="auto"
           type="text"
           enterkeyhint="send"
-          :placeholder="quotaExceeded ? 'Out of messages for today' : activeMode.placeholder"
+          :placeholder="quotaExceeded ? 'Out of messages for today' : prompts.placeholder"
           :disabled="store.isStreaming || quotaExceeded"
           @keyup.enter="send(draft)"
           @focus="scrollToBottom"
@@ -129,14 +124,9 @@ const configured = isChatConfigured();
 const draft = ref('');
 const messageList = ref<HTMLElement | null>(null);
 
-/**
- * The two modes. `id` is what the server reads to pick a system prompt; the
- * rest is the copy that frames each mode for the user.
- */
-const modes = [
-  {
-    id: 'ask' as const,
-    label: 'Ask',
+/** Copy that frames the input for whichever way the Translate toggle is set. */
+const PROMPTS = {
+  ask: {
     hint: 'Ask anything about the language or the culture behind it:',
     placeholder: 'Ask a question • اسأل سؤال',
     starters: [
@@ -145,18 +135,14 @@ const modes = [
       'When would I use يعني in a sentence?',
     ],
   },
-  {
-    id: 'translate' as const,
-    label: 'Translate',
-    hint: 'Type English to get Palestinian Arabic, or Arabic to get English:',
+  translate: {
+    hint: 'Type anything to translate it exactly — Arabic into English, any other language into Palestinian Arabic:',
     placeholder: 'Type text to translate • اكتب نص للترجمة',
-    starters: ['I miss you', 'Where are you going?', 'شو بتحب تاكل؟'],
+    starters: ['I miss you', '¿Dónde está el mercado?', 'شو بتحب تاكل؟'],
   },
-];
+};
 
-const activeMode = computed(
-  () => modes.find(m => m.id === store.mode) ?? modes[0],
-);
+const prompts = computed(() => (store.translateOn ? PROMPTS.translate : PROMPTS.ask));
 
 const quotaExceeded = computed(
   () =>
@@ -191,9 +177,6 @@ watch(
   () => store.messages.map(m => m.content.length).join(','),
   scrollToBottom,
 );
-
-// Switching modes swaps in that mode's transcript — show its latest turn.
-watch(() => store.mode, scrollToBottom);
 
 // The keyboard opening shortens the message list; re-pin it so the newest
 // message stays visible right above the input.
@@ -291,9 +274,6 @@ onUnmounted(() => {
   margin-right: auto;
   font-size: $font-size-sm;
   color: $color-fg-secondary;
-  background-color: $color-bg-secondary;
-  padding: $spacing-xs $spacing-sm;
-  border-radius: $radius-full;
 }
 
 .header-action {
@@ -310,52 +290,65 @@ onUnmounted(() => {
   }
 }
 
-// --- Mode switch ---
+// --- Translate toggle ---
 
-.mode-switch {
-  position: relative;
+.translate-toggle {
   display: flex;
-  padding: 3px;
+  align-items: center;
+  gap: $spacing-sm;
+  width: 100%;
   margin-bottom: $spacing-sm;
-  border-radius: $radius-full;
+  padding: $spacing-sm $spacing-md;
+  border: none;
+  border-radius: $radius-md;
   background-color: $color-bg-secondary;
+  color: $color-fg-secondary;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s;
+
+  &.on {
+    color: $color-fg-primary;
+  }
 }
 
-.mode-thumb {
+.translate-label {
+  flex: 1;
+  font-size: $font-size-base;
+  font-weight: $font-weight-bold;
+}
+
+$track-width: 44px;
+$track-height: 26px;
+$thumb-gap: 3px;
+
+.switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: $track-width;
+  height: $track-height;
+  border-radius: $radius-full;
+  background-color: $color-border;
+  transition: background-color 0.2s;
+
+  .on & {
+    background-color: $color-bg-accent-primary;
+  }
+}
+
+.switch-thumb {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  // Half the track, minus the padding on both sides.
-  width: calc(50% - 3px);
+  top: $thumb-gap;
+  left: $thumb-gap;
+  width: $track-height - 2 * $thumb-gap;
+  height: $track-height - 2 * $thumb-gap;
   border-radius: $radius-full;
   background-color: $color-bg-input;
   box-shadow: $shadow-sm;
   transition: transform 0.2s ease;
 
-  &.translate {
-    transform: translateX(100%);
-  }
-}
-
-.mode-option {
-  position: relative; // above the thumb
-  flex: 1;
-  padding: $spacing-sm 0;
-  border: none;
-  background: none;
-  color: $color-fg-secondary;
-  font-size: $font-size-base;
-  font-weight: $font-weight-bold;
-  cursor: pointer;
-  transition: color 0.2s;
-
-  &.active {
-    color: $color-fg-primary;
-  }
-
-  &:disabled {
-    cursor: default;
+  .on & {
+    transform: translateX($track-width - $track-height);
   }
 }
 
