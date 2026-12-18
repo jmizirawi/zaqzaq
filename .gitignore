@@ -44,3 +44,6 @@ server/.idp-secrets*
 
 # Sign in with Apple private key — downloadable exactly once, never commit
 *.p8
+
+# Google Play service-account keys (normally kept in ~/.config/zaqzaq/)
+*service-account*.json

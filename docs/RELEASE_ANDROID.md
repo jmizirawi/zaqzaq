@@ -176,6 +176,37 @@ npm run android:build
 6. Add release notes describing what changed in this version.
 7. Click **Review release → Start rollout to Production**.
 
+### 4a. One-command releases to the alpha track
+
+`npm run release:android` replaces Steps 2–4 for test releases. It:
+
+1. Checks Play credentials and the target track **before** building (fails in seconds, not after a 10-minute build).
+2. Bumps the patch version in `tauri.conf.json` past the highest versionCode already on Play (2.1.0 → 2.1.1).
+3. Checks `.env` has the chat backend values, then builds **only the AAB** (`tauri android build --aab`, skipping the APK).
+4. Verifies 16 KB alignment inside the AAB.
+5. Uploads to the track and commits the release (status `completed`, so testers get it once Google's review passes).
+
+```bash
+npm run release:android                          # bump, build, upload to alpha
+npm run release:android -- --notes "Chat sign-in now persists"
+npm run release:android -- --check               # test credentials only
+npm run release:android -- --skip-build          # re-upload the existing AAB
+npm run release:android -- --track internal      # another track
+```
+
+Commit the version bump afterwards (the script prints the command).
+
+> **Tip:** the **internal** testing track skips Google's review and reaches testers within minutes. Use `--track internal` for quick iteration and `alpha` for wider testing.
+
+#### One-time setup: Play API service account
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), pick or create a project and **enable the Google Play Android Developer API**.
+2. **IAM & Admin → Service accounts → Create service account** (no roles needed). Open it → **Keys → Add key → JSON**. Save the download as `~/.config/zaqzaq/play-service-account.json` and `chmod 600` it. Keep it **out of the repo**. `*service-account*.json` is gitignored as a safety net.
+3. In [Play Console](https://play.google.com/console) → **Users and permissions → Invite new users**, enter the service account's email (`…@….iam.gserviceaccount.com`). Under **App permissions**, add Zaqzaq with **Release apps to testing tracks** (plus **Release to production** if you'll ever use it for production).
+4. Run `npm run release:android -- --check`. It should print the account email and `Track "alpha" found`. A fresh invite can take a few minutes to start working.
+
+To keep the key elsewhere, set `PLAY_SERVICE_ACCOUNT_JSON=/path/to/key.json`.
+
 ### Google Play first-time checklist
 
 If this is your first submission, you'll also need:
