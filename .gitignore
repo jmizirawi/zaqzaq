@@ -47,3 +47,5 @@ server/.idp-secrets*
 
 # Google Play service-account keys (normally kept in ~/.config/zaqzaq/)
 *service-account*.json
+# App Store Connect / Apple API keys
+*.p8

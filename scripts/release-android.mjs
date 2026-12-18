@@ -17,15 +17,14 @@
  * No npm dependencies: OAuth is a self-signed JWT (node:crypto) and the API
  * is called with fetch.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createSign } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ROOT, bumpPatch, checkChatEnv, fail, log, parseArgs, readVersion, run, writeVersion } from './release-common.mjs';
 
 const PACKAGE_NAME = 'com.zaqzaq_palestinian_dictionary.app';
-const ROOT = new URL('..', import.meta.url).pathname;
-const TAURI_CONF = join(ROOT, 'src-tauri/tauri.conf.json');
 const AAB = join(ROOT, 'src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab');
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PACKAGE_NAME}`;
 const UPLOAD_API = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE_NAME}`;
@@ -33,39 +32,18 @@ const KEY_PATH =
     process.env.PLAY_SERVICE_ACCOUNT_JSON ?? join(homedir(), '.config/zaqzaq/play-service-account.json');
 
 // ---------- args ----------
-const args = process.argv.slice(2);
-const flag = (name) => args.includes(name);
-const option = (name, fallback) => {
-    const i = args.indexOf(name);
-    return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
-};
+const { flag, option } = parseArgs();
 const TRACK = option('--track', 'alpha');
 const NOTES = option('--notes', '');
 const CHECK_ONLY = flag('--check');
 const BUMP = !flag('--no-bump') && !flag('--skip-build');
 const BUILD = !flag('--skip-build');
 
-const log = (msg) => console.log(`\x1b[36m▸\x1b[0m ${msg}`);
-const fail = (msg) => {
-    console.error(`\x1b[31m✖ ${msg}\x1b[0m`);
-    process.exit(1);
-};
-
 // ---------- version helpers ----------
-const readVersion = () => JSON.parse(readFileSync(TAURI_CONF, 'utf8')).version;
 // Same formula the Tauri CLI uses for tauri.android.versionCode (2.1.0 → 2001000).
 const versionCode = (v) => {
     const [maj, min, pat] = v.split('.').map(Number);
     return maj * 1_000_000 + min * 1_000 + pat;
-};
-const bumpPatch = (v) => {
-    const [maj, min, pat] = v.split('.').map(Number);
-    return `${maj}.${min}.${pat + 1}`;
-};
-const writeVersion = (from, to) => {
-    // Text replace, so the file's formatting is untouched.
-    const text = readFileSync(TAURI_CONF, 'utf8');
-    writeFileSync(TAURI_CONF, text.replace(`"version": "${from}"`, `"version": "${to}"`));
 };
 
 // ---------- Google auth + API ----------
@@ -133,19 +111,6 @@ async function playState(token) {
 }
 
 // ---------- build + verify ----------
-function run(cmd, cmdArgs) {
-    const r = spawnSync(cmd, cmdArgs, { cwd: ROOT, stdio: 'inherit' });
-    if (r.status !== 0) fail(`${cmd} ${cmdArgs.join(' ')} exited with ${r.status}`);
-}
-
-function checkEnv() {
-    const env = existsSync(join(ROOT, '.env')) ? readFileSync(join(ROOT, '.env'), 'utf8') : '';
-    const missing = ['VITE_CHAT_FUNCTION_URL', 'VITE_API_BASE_URL', 'VITE_COGNITO_DOMAIN', 'VITE_COGNITO_CLIENT_ID'].filter(
-        (k) => !new RegExp(`^${k}=\\S+`, 'm').test(env),
-    );
-    if (missing.length) fail(`.env is missing ${missing.join(', ')} — chat would ship as "not configured".`);
-}
-
 function findReadelf() {
     const sdk = process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk');
     const ndkRoot = join(sdk, 'ndk');
@@ -193,7 +158,7 @@ const code = versionCode(version);
 if (code <= maxCode) fail(`versionCode ${code} (${version}) is not above ${maxCode}. Drop --no-bump.`);
 
 if (BUILD) {
-    checkEnv();
+    checkChatEnv();
     if (version !== current) {
         writeVersion(current, version);
         log(`Version ${current} → ${version} (versionCode ${code}) in tauri.conf.json`);

@@ -16,6 +16,7 @@
     "android:dev": "npm run dev:android",
     "android:build": "npm run android:patch && tauri android build",
     "release:android": "node scripts/release-android.mjs",
+    "release:ios": "node scripts/release-ios.mjs",
     "test": "vitest"
   },
   "dependencies": {
