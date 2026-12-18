@@ -134,7 +134,7 @@ The `--export-method app-store-connect` flag is required. Without it, the export
 This compiles the Rust core for `aarch64-apple-ios`, builds the frontend, archives the app, and exports a distribution-signed `.ipa`. The file will be at:
 
 ```
-src-tauri/gen/apple/build/arm64/zaqzaq.ipa
+src-tauri/gen/apple/build/Zaqzaq.ipa
 ```
 
 > On first run, Rust compiles the entire dependency tree — this takes several minutes but is cached on subsequent runs.
@@ -144,9 +144,11 @@ src-tauri/gen/apple/build/arm64/zaqzaq.ipa
 1. Install **Transporter** from the [Mac App Store](https://apps.apple.com/us/app/transporter/id1450874784) if you haven't already.
 2. Open Transporter and sign in with your Apple ID.
 3. Click **+** (or drag the `.ipa` into the window).
-4. Select `src-tauri/gen/apple/build/arm64/zaqzaq.ipa`.
+4. Select `src-tauri/gen/apple/build/Zaqzaq.ipa`.
 5. Click **Deliver**.
 6. Wait for Transporter to finish — it will show a success message and Apple will send a confirmation email when the build finishes processing (usually a few minutes).
+
+> **Export compliance:** `src-tauri/Info.ios.plist` sets `ITSAppUsesNonExemptEncryption` to `false` (the app only uses standard HTTPS). Tauri merges it into the generated Info.plist at build time, so App Store Connect no longer asks the encryption question for each build.
 
 ### Step 6: Submit for review on App Store Connect
 
@@ -189,7 +191,7 @@ If this is your first submission, you'll also need:
 |---------|----------|
 | Code signing error | Open **Xcode → Settings → Accounts**, add your Apple ID, then re-select the team in **Signing & Capabilities** and close Xcode |
 | `npm run tauri ios build` fails with signing error | Ensure the Xcode signing setup (Step 3) has been completed and the team is saved in the project file |
-| IPA not found at expected path | Check `src-tauri/gen/apple/build/arm64/` — the filename matches the app name. If empty, check build output for errors |
+| IPA not found at expected path | Check `src-tauri/gen/apple/build/` (older Tauri versions wrote to `build/arm64/`) — the filename matches the product name, `Zaqzaq.ipa`. If empty, check build output for errors |
 | Transporter: "package is invalid" | Rebuild the IPA — the previous export may be corrupted or unsigned |
 | Transporter: "No suitable application records were found" | The bundle ID in the IPA doesn't match any app in App Store Connect. Verify `com.zaqzaq-palestinian-dictionary.app` is registered |
 | Transporter: 403 "You do not have required contracts" | Accept pending agreements in App Store Connect (see Step 1). Requires Account Holder role |
